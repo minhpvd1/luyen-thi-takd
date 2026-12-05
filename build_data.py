@@ -1,0 +1,760 @@
+#!/usr/bin/env python3
+"""Build data/takd-data.js from verified TAKD Markdown study sources."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+SRC_DIR = Path("/home/minh/20-hoc-tap/03-dai-hoc/09-TAKD/06-bo-sach-chuyen-biet")
+CUON1_FILE = Path("/home/minh/20-hoc-tap/03-dai-hoc/09-TAKD/06-bo-3-cuon-sach-bac-thay/CUON_01_PART_I_VOCABULARY_FULL_SACH_TAKD.md")
+OUT_FILE = Path(__file__).resolve().parent / "data" / "takd-data.js"
+
+
+def clean_md(text: str) -> str:
+    text = text.strip()
+    text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
+    text = re.sub(r"\*(.*?)\*", r"\1", text)
+    text = re.sub(r"`(.*?)`", r"\1", text)
+    return text.strip()
+
+
+def parse_vocab(md_text: str) -> tuple[list[dict], list[dict]]:
+    confusable_pairs = []
+    vocab = []
+
+    current_group = "marketing"
+    current_unit = 12
+    current_unit_title = "Unit 12: Marketing"
+    in_confusable = False
+    in_collocations = False
+    is_extended_sub = False
+
+    core_pages = {
+        12: "p.64",
+        11: "p.61",
+        13: "p.70",
+        5: "p.30",
+        1: "p.13",
+        4: "p.28",
+        7: "p.45",
+        8: "p.47",
+        9: "p.51",
+        10: "p.56",
+    }
+
+    unit_titles = {
+        12: "Unit 12: Marketing (Trọng tâm số 1)",
+        11: "Unit 11: Products",
+        13: "Unit 13: Advertising",
+        5: "Unit 5: Recruitment",
+        1: "Unit 1: Management",
+        4: "Unit 4: Managing Across Cultures",
+        7: "Unit 7: Sectors of the Economy",
+        8: "Unit 8: Production",
+        9: "Unit 9: Logistics",
+        10: "Unit 10: Quality",
+    }
+
+    for raw_line in md_text.splitlines():
+        line = raw_line.strip()
+        if line.startswith("## BẢNG 10 CẶP TỪ"):
+            in_confusable = True
+            continue
+        if line.startswith("## PHẦN A:"):
+            in_confusable = False
+            current_group = "marketing"
+            continue
+        if line.startswith("## PHẦN B:"):
+            in_confusable = False
+            current_group = "management"
+            continue
+        if line.startswith("## PHẦN C:"):
+            in_confusable = False
+            current_group = "production"
+            continue
+
+        unit_match = re.match(r"^###\s+UNIT\s+(\d+):", line)
+        if unit_match:
+            current_unit = int(unit_match.group(1))
+            current_unit_title = unit_titles.get(current_unit, line.lstrip("# ").strip())
+            in_collocations = False
+            is_extended_sub = (current_unit == 10)
+            continue
+
+        if "Verb-Noun Collocations" in line:
+            in_collocations = True
+            is_extended_sub = False
+            continue
+        if "Thuật ngữ mở rộng" in line or "Dell Theory" in line:
+            is_extended_sub = True
+            in_collocations = False
+            continue
+        if line.startswith("#### 1."):
+            is_extended_sub = (current_unit == 10)
+            in_collocations = False
+            continue
+
+        if in_confusable and line.startswith("|"):
+            parts = [p.strip() for p in line.strip("|").split("|")]
+            if len(parts) == 4 and parts[0].isdigit():
+                confusable_pairs.append({
+                    "id": int(parts[0]),
+                    "pair": clean_md(parts[1]),
+                    "leftHint": clean_md(parts[2]),
+                    "rightHint": clean_md(parts[3]),
+                })
+            continue
+
+        if in_collocations and re.match(r"^\d+\.\s+\*\*", line):
+            m = re.match(r"^\d+\.\s+\*\*(.*?)\*\*\s+\*\((.*?)\)\*\s+→\s+(.*)$", line)
+            if m:
+                vocab.append({
+                    "id": f"u{current_unit}-c-{len(vocab)+1}",
+                    "unit": current_unit,
+                    "unitTitle": current_unit_title,
+                    "group": current_group,
+                    "term": clean_md(m.group(1)),
+                    "vi": clean_md(m.group(2)),
+                    "keyword": "collocation",
+                    "definition": clean_md(m.group(3)),
+                    "bookPage": core_pages.get(current_unit, ""),
+                    "coreBook": True,
+                })
+            continue
+
+        if not in_confusable and line.startswith("|"):
+            parts = [p.strip() for p in line.strip("|").split("|")]
+            if len(parts) == 5 and parts[0].isdigit():
+                page = core_pages.get(current_unit, "")
+                if is_extended_sub and current_unit == 12:
+                    page = "pp.65–67"
+                elif is_extended_sub and current_unit == 8:
+                    page = "p.50"
+                vocab.append({
+                    "id": f"u{current_unit}-{len(vocab)+1}",
+                    "unit": current_unit,
+                    "unitTitle": current_unit_title,
+                    "group": current_group,
+                    "term": clean_md(parts[1]),
+                    "vi": clean_md(parts[2]),
+                    "keyword": clean_md(parts[3]),
+                    "definition": clean_md(parts[4]),
+                    "bookPage": page,
+                    "coreBook": not is_extended_sub,
+                })
+
+    return confusable_pairs, vocab
+
+
+def parse_part1_exercises(md_text: str) -> dict:
+    matchup_sets = []
+    gap_sets = []
+    abcd_items = []
+
+    answer_map_matchup: dict[int, str] = {}
+    answer_map_gaps: dict[int, str] = {}
+    answer_map_abcd: dict[int, str] = {}
+
+    # First pass: parse answer table at bottom
+    for raw_line in md_text.splitlines():
+        line = raw_line.strip()
+        if line.startswith("| **Match-up"):
+            for num_s, ans in re.findall(r"`(\d+)-([A-Z]+)`", line):
+                answer_map_matchup[int(num_s)] = ans
+        elif line.startswith("| **Gaps"):
+            for num_s, ans in re.findall(r"`(\d+)\.\s*([^`]+)`", line):
+                answer_map_gaps[int(num_s)] = ans.strip()
+        elif line.startswith("| **ABCD"):
+            for num_s, ans in re.findall(r"`(\d+)\.([A-D])`", line):
+                answer_map_abcd[int(num_s)] = ans
+
+    lines = md_text.splitlines()
+    i = 0
+    current_matchup = None
+    current_gap = None
+    mode = None
+
+    while i < len(lines):
+        line = lines[i].strip()
+        if line.startswith("### I. Match-up") or line.startswith("### II. Match-up") or line.startswith("### III. Match-up"):
+            mode = "matchup"
+            current_matchup = {"id": f"mu-{len(matchup_sets)+1}", "title": line.lstrip("# ").strip(), "items": [], "definitions": []}
+            matchup_sets.append(current_matchup)
+            i += 1
+            continue
+        if line.startswith("### IV. Fill in the Gaps"):
+            mode = "gaps"
+            i += 1
+            continue
+        if line.startswith("### V. Multiple Choices ABCD"):
+            mode = "abcd"
+            i += 1
+            continue
+        if line.startswith("### VI. Bảng Đáp Án"):
+            break
+
+        if mode == "matchup" and current_matchup and line.startswith("|"):
+            parts = [p.strip() for p in line.strip("|").split("|")]
+            if len(parts) == 3 and re.match(r"^\d+\.\s+", parts[0]):
+                num_m = re.match(r"^(\d+)\.\s+(.*)$", parts[0])
+                def_m = re.match(r"^([A-Z]+)\.\s+(.*)$", parts[2])
+                if num_m and def_m:
+                    q_num = int(num_m.group(1))
+                    current_matchup["items"].append({
+                        "num": q_num,
+                        "term": clean_md(num_m.group(2)),
+                        "answer": answer_map_matchup.get(q_num, ""),
+                    })
+                    current_matchup["definitions"].append({
+                        "letter": def_m.group(1),
+                        "text": clean_md(def_m.group(2)),
+                    })
+
+        elif mode == "gaps":
+            if line.startswith("> **Word Box"):
+                box_title_m = re.match(r"^>\s*\*\*(Word Box [A-Z].*?):\*\*\s*(.*)$", line)
+                if box_title_m:
+                    words = [clean_md(w) for w in box_title_m.group(2).split("·") if w.strip()]
+                    current_gap = {
+                        "id": f"gap-{len(gap_sets)+1}",
+                        "title": box_title_m.group(1),
+                        "wordBox": words,
+                        "items": [],
+                    }
+                    gap_sets.append(current_gap)
+            elif current_gap and re.match(r"^\d+\.\s+", line):
+                gm = re.match(r"^(\d+)\.\s+(.*)$", line)
+                if gm:
+                    q_num = int(gm.group(1))
+                    current_gap["items"].append({
+                        "num": q_num,
+                        "prompt": gm.group(2).replace("`__________`", "__________"),
+                        "answer": answer_map_gaps.get(q_num, ""),
+                    })
+
+        elif mode == "abcd":
+            qm = re.match(r"^\*\*Câu\s+(\d+):\*\*\s*(.*)$", line)
+            if qm:
+                q_num = int(qm.group(1))
+                q_text = clean_md(qm.group(2))
+                opt_line = lines[i + 1].strip() if i + 1 < len(lines) else ""
+                opts = {}
+                for chunk in opt_line.split("|"):
+                    om = re.match(r"^\s*([A-D])\.\s*(.+?)\s*$", chunk)
+                    if om:
+                        opts[om.group(1)] = clean_md(om.group(2))
+                abcd_items.append({
+                    "num": q_num,
+                    "question": q_text,
+                    "options": opts,
+                    "answer": answer_map_abcd.get(q_num, ""),
+                })
+                i += 2
+                continue
+
+        i += 1
+
+    return {
+        "matchupSets": matchup_sets,
+        "gapSets": gap_sets,
+        "abcdItems": abcd_items,
+    }
+
+
+def parse_part2_reading(md_text: str) -> dict:
+    cut_paste = []
+    plc_matrix = []
+    reading_units = []
+
+    lines = md_text.splitlines()
+    i = 0
+    section = None
+    current_unit = None
+
+    while i < len(lines):
+        line = lines[i].strip()
+        if line.startswith("## CHƯƠNG 1:"):
+            section = "formulas"
+            i += 1
+            continue
+        if line.startswith("## CHƯƠNG 2:"):
+            section = "units"
+            i += 1
+            continue
+
+        if section == "formulas" and line.startswith("| **"):
+            parts = [p.strip() for p in line.strip("|").split("|")]
+            if len(parts) == 2:
+                cut_paste.append({
+                    "type": clean_md(parts[0]),
+                    "template": clean_md(parts[1]),
+                })
+
+        elif section == "units":
+            if line.startswith("### UNIT"):
+                current_unit = {
+                    "id": f"r-{len(reading_units)+1}",
+                    "title": line.lstrip("# ").strip(),
+                    "passage": "",
+                    "questions": [],
+                }
+                reading_units.append(current_unit)
+                i += 1
+                continue
+
+            if line.startswith("| **") and current_unit and "UNIT 12" in current_unit["title"]:
+                parts = [p.strip() for p in line.strip("|").split("|")]
+                if len(parts) == 5 and re.match(r"^\*\*\d+\.", parts[0]):
+                    plc_matrix.append({
+                        "stage": clean_md(parts[0]),
+                        "sales": clean_md(parts[1]),
+                        "costs": clean_md(parts[2]),
+                        "prices": clean_md(parts[3]),
+                        "promotion": clean_md(parts[4]),
+                    })
+
+            elif current_unit and line.startswith("> ") and not line.startswith("> **Nguyên tắc"):
+                p_text = line[2:].strip()
+                if current_unit["passage"]:
+                    current_unit["passage"] += "\n\n" + p_text
+                else:
+                    current_unit["passage"] = p_text
+
+            elif current_unit and line.startswith("**Question"):
+                q_line = clean_md(line)
+                ans_line = ""
+                if i + 1 < len(lines) and lines[i + 1].strip():
+                    ans_line = clean_md(lines[i + 1].strip())
+                    i += 1
+                is_tf = "True or False" in q_line
+                tf_val = None
+                if is_tf:
+                    if ans_line.upper().startswith("TRUE"):
+                        tf_val = "TRUE"
+                    elif ans_line.upper().startswith("FALSE"):
+                        tf_val = "FALSE"
+                current_unit["questions"].append({
+                    "num": len(current_unit["questions"]) + 1,
+                    "prompt": re.sub(r"^Question\s+\d+.*?:\s*", "", q_line),
+                    "rawPrompt": q_line,
+                    "answer": re.sub(r"^Answer:\s*", "", ans_line),
+                    "isTF": is_tf,
+                    "tfValue": tf_val,
+                })
+
+        i += 1
+
+    return {
+        "cutPasteFormulas": cut_paste,
+        "plcMatrix": plc_matrix,
+        "readingUnits": reading_units,
+    }
+
+
+def parse_writing(cv_text: str, letter_text: str, cheat_text: str) -> dict:
+    positions = []
+    for line in cv_text.splitlines():
+        s = line.strip()
+        if s.startswith("| **") and len(s.split("|")) >= 6 and "Hạng mục" not in s and "Part " not in s:
+            parts = [p.strip() for p in s.strip("|").split("|")]
+            if len(parts) == 4 and parts[0].startswith("**") and "Cụm" not in parts[0]:
+                positions.append({
+                    "position": clean_md(parts[0]),
+                    "skills": clean_md(parts[1]),
+                    "futureTitle": clean_md(parts[2]),
+                    "mainTask": clean_md(parts[3]),
+                })
+
+    # Extract code blocks from cheat_text (08_HOC_THUOC_WRITING_SIEU_CHUNG_1_TO_TAKD.md)
+    code_blocks = re.findall(r"```text\n(.*?)```", cheat_text, flags=re.S)
+    cv_template = code_blocks[0].strip() if len(code_blocks) > 0 else ""
+    cover_template = code_blocks[1].strip() if len(code_blocks) > 1 else ""
+    email_template = code_blocks[2].strip() if len(code_blocks) > 2 else ""
+
+    email_types = [
+        {"id": "inquiry", "label": "1. Hỏi giá / Đặt hàng (Inquiry)", "subject": "Inquiry Regarding Wholesale Prices and Delivery", "phrase": "ask for information about your prices and delivery:"},
+        {"id": "apology", "label": "2. Xin lỗi giao chậm (Apology)", "subject": "Apology for Delayed Shipment", "phrase": "apologize for the delay in your order:"},
+        {"id": "complaint", "label": "3. Khiếu nại sự cố (Complaint)", "subject": "Complaint Regarding Order Issue", "phrase": "complain about the problem with our order:"},
+        {"id": "confirm", "label": "4. Xác nhận cuộc họp (Confirmation)", "subject": "Confirmation of Meeting Agreement", "phrase": "confirm our plan for the meeting:"},
+        {"id": "invite", "label": "5. Thư mời đối tác (Invitation)", "subject": "Invitation to Business Event", "phrase": "invite you to our upcoming business event:"},
+        {"id": "report", "label": "6. Báo cáo / Đề xuất (Report)", "subject": "Sales Report and New Business Proposal", "phrase": "report our results and suggest a new plan:"},
+    ]
+
+    rubric = [
+        {"part": "Personal Details (đủ 9 dòng ẩn danh)", "points": 0.50},
+        {"part": "Objectives (3 câu: Short-term, Long-term, Role model)", "points": 0.75},
+        {"part": "Education / Qualifications (ĐHTN + THPT)", "points": 0.50},
+        {"part": "Work Experiences (Action Verbs + số liệu 110% / 50+)", "points": 0.75},
+        {"part": "Soft Skills, Languages & Hobbies (tách riêng 2 mục)", "points": 0.50},
+        {"part": "References (đủ 2 người + Email/Tel)", "points": 0.50},
+        {"part": "Ngôn ngữ chuẩn + Không ghi chữ Introduction", "points": 0.50},
+    ]
+
+    return {
+        "positions": positions,
+        "cvTemplate": cv_template,
+        "coverTemplate": cover_template,
+        "emailTemplate": email_template,
+        "emailTypes": email_types,
+        "rubric": rubric,
+    }
+
+
+def parse_mock_exams(exam_text: str, ans_text: str) -> list[dict]:
+    # Parse answers per exam from 07_DAP_AN_VA_RUBRIC_5_DE_THI_THU_TAKD.md
+    ans_sections = re.split(r"## ĐÁP ÁN ĐỀ THI THỬ SỐ 0(\d)", ans_text)
+    ans_by_num: dict[int, dict] = {}
+    for idx in range(1, len(ans_sections), 2):
+        num = int(ans_sections[idx])
+        body = ans_sections[idx + 1]
+        p1_line = ""
+        p2_line = ""
+        p3_line = ""
+        for ln in body.splitlines():
+            if ln.startswith("- **Part I"):
+                p1_line = ln
+            elif ln.startswith("- **Part II"):
+                p2_line = ln
+            elif ln.startswith("- **Part III"):
+                p3_line = ln
+
+        mu_ans = {int(k): v for k, v in re.findall(r"`(\d+)-([A-E])`", p1_line)}
+        b_abcd = {int(k): v for k, v in re.findall(r"`(\d+)\.([A-D])`", p1_line)}
+        b_gaps = {}
+        if not b_abcd:
+            for k, v in re.findall(r"`(\d+)\.\s*([^`]+)`", p1_line):
+                b_gaps[int(k)] = v.strip()
+
+        p2_ans = {}
+        for q_num, q_ans in re.findall(r"\((\d+)\)\s*(.*?)(?=\s*\(\d+\)|$)", p2_line.replace("- **Part II (3.0đ):**", "").strip()):
+            p2_ans[int(q_num)] = clean_md(q_ans)
+
+        ans_by_num[num] = {
+            "matchup": mu_ans,
+            "partB_abcd": b_abcd,
+            "partB_gaps": b_gaps,
+            "part2": p2_ans,
+            "part3_rubric": clean_md(p3_line),
+        }
+
+    exam_sections = re.split(r"## ĐỀ THI THỬ SỐ 0(\d)\s*\((.*?)\)", exam_text)
+    exams = []
+    for idx in range(1, len(exam_sections), 3):
+        num = int(exam_sections[idx])
+        subtitle = exam_sections[idx + 1].strip()
+        body = exam_sections[idx + 2]
+        ans = ans_by_num.get(num, {})
+
+        mu_items = []
+        mu_defs = []
+        word_box = []
+        gap_items = []
+        abcd_items = []
+        passage = ""
+        p2_qs = []
+        p3_prompt = ""
+
+        sec = None
+        lines = body.splitlines()
+        j = 0
+        while j < len(lines):
+            ln = lines[j].strip()
+            if ln.startswith("### PART I:"):
+                sec = "p1"
+                j += 1
+                continue
+            if ln.startswith("### PART II:"):
+                sec = "p2"
+                j += 1
+                continue
+            if ln.startswith("### PART III:"):
+                sec = "p3"
+                j += 1
+                continue
+
+            if sec == "p1":
+                if ln.startswith("|"):
+                    parts = [p.strip() for p in ln.strip("|").split("|")]
+                    if len(parts) == 3 and re.match(r"^\d+\.\s+", parts[0]):
+                        tm = re.match(r"^(\d+)\.\s+(.*)$", parts[0])
+                        dm = re.match(r"^([A-E])\.\s+(.*)$", parts[2])
+                        if tm and dm:
+                            qn = int(tm.group(1))
+                            mu_items.append({
+                                "num": qn,
+                                "term": clean_md(tm.group(2)),
+                                "answer": ans.get("matchup", {}).get(qn, ""),
+                            })
+                            mu_defs.append({"letter": dm.group(1), "text": clean_md(dm.group(2))})
+                elif "Word Box:" in ln or "Box:" in ln:
+                    raw_box = ln.split(":", 1)[1]
+                    word_box = [clean_md(w) for w in raw_box.split("·") if w.strip()]
+                elif re.match(r"^\d+\.\s+", ln) and word_box:
+                    gm = re.match(r"^(\d+)\.\s+(.*)$", ln)
+                    if gm:
+                        qn = int(gm.group(1))
+                        gap_items.append({
+                            "num": qn,
+                            "prompt": gm.group(2).replace("`__________`", "__________"),
+                            "answer": ans.get("partB_gaps", {}).get(qn, ""),
+                        })
+                elif ln.startswith("**Câu"):
+                    qm = re.match(r"^\*\*Câu\s+(\d+):\*\*\s*(.*)$", ln)
+                    if qm:
+                        qn = int(qm.group(1))
+                        opt_ln = lines[j + 1].strip() if j + 1 < len(lines) else ""
+                        opts = {}
+                        for chunk in opt_ln.split("|"):
+                            om = re.match(r"^\s*([A-D])\.\s*(.+?)\s*$", chunk)
+                            if om:
+                                opts[om.group(1)] = clean_md(om.group(2))
+                        abcd_items.append({
+                            "num": qn,
+                            "question": clean_md(qm.group(2)),
+                            "options": opts,
+                            "answer": ans.get("partB_abcd", {}).get(qn, ""),
+                        })
+                        j += 2
+                        continue
+
+            elif sec == "p2":
+                if ln.startswith("> "):
+                    passage = ln[2:].strip()
+                elif re.match(r"^\d+\.\s+", ln):
+                    qm = re.match(r"^(\d+)\.\s+(.*)$", ln)
+                    if qm:
+                        qn = int(qm.group(1))
+                        q_txt = clean_md(qm.group(2))
+                        p2_qs.append({
+                            "num": qn,
+                            "prompt": q_txt,
+                            "isTF": "True or False" in q_txt,
+                            "answer": ans.get("part2", {}).get(qn, ""),
+                        })
+
+            elif sec == "p3":
+                if ln and not ln.startswith("---"):
+                    p3_prompt += (" " if p3_prompt else "") + clean_md(ln)
+
+            j += 1
+
+        w_type = "cv"
+        if "Cover Letter" in p3_prompt:
+            w_type = "cover_letter"
+        elif "Business Email" in p3_prompt:
+            w_type = "email"
+
+        exams.append({
+            "id": f"exam-{num}",
+            "num": num,
+            "title": f"Đề Thi Thử Số 0{num}",
+            "subtitle": subtitle,
+            "part1": {
+                "matchup": {"items": mu_items, "definitions": mu_defs},
+                "partBType": "gaps" if gap_items else "abcd",
+                "wordBox": word_box,
+                "gapItems": gap_items,
+                "abcdItems": abcd_items,
+            },
+            "part2": {
+                "passage": passage,
+                "questions": p2_qs,
+            },
+            "part3": {
+                "type": w_type,
+                "prompt": p3_prompt,
+                "rubric": ans.get("part3_rubric", ""),
+            },
+        })
+
+    return exams
+
+
+def parse_cuon1_abcd(cuon1_text: str, existing_abcd: list[dict]) -> list[dict]:
+    ans_map: dict[int, str] = {}
+    for ln in cuon1_text.splitlines():
+        if ln.strip().startswith("| **Multiple Choice"):
+            for k, v in re.findall(r"`(\d+)\.([A-D])`", ln):
+                ans_map[int(k)] = v
+
+    seen_norm = {re.sub(r"\W+", "", x["question"].lower()) for x in existing_abcd}
+    merged = list(existing_abcd)
+    lines = cuon1_text.splitlines()
+    in_mc = False
+    i = 0
+    while i < len(lines):
+        ln = lines[i].strip()
+        if ln.startswith("### IV. Multiple Choices ABCD"):
+            in_mc = True
+            i += 1
+            continue
+        if ln.startswith("### V. Bảng Đáp Án"):
+            break
+        if in_mc and ln.startswith("**Câu"):
+            qm = re.match(r"^\*\*Câu\s+(\d+):\*\*\s*(.*)$", ln)
+            if qm:
+                qn = int(qm.group(1))
+                q_txt = clean_md(qm.group(2))
+                norm = re.sub(r"\W+", "", q_txt.lower())
+                opt_ln = lines[i + 1].strip() if i + 1 < len(lines) else ""
+                opts = {}
+                for chunk in opt_ln.split("|"):
+                    om = re.match(r"^\s*([A-D])\.\s*(.+?)\s*$", chunk)
+                    if om:
+                        opts[om.group(1)] = clean_md(om.group(2))
+                if norm not in seen_norm and opts:
+                    seen_norm.add(norm)
+                    merged.append({
+                        "num": len(merged) + 1,
+                        "question": q_txt,
+                        "options": opts,
+                        "answer": ans_map.get(qn, ""),
+                    })
+                i += 2
+                continue
+        i += 1
+    return merged
+
+
+def enrich_vocab(vocab: list[dict], gap_sets: list[dict]) -> None:
+    # Map exact gap sentences when available
+    gap_map: dict[str, str] = {}
+    for gs in gap_sets:
+        for it in gs["items"]:
+            gap_map[it["answer"].strip().lower()] = it["prompt"]
+
+    trap_groups = [
+        ["market skimming", "market penetration", "psychological pricing", "price war"],
+        ["pull strategy", "push strategy", "lean (adj.)", "replenish"],
+        ["corporate branding", "individual branding", "brand recognition", "brand loyalty", "brand awareness"],
+        ["word-of-mouth advertising", "viral marketing", "sales promotion", "free sample"],
+        ["advertising agencies", "advertising campaign", "advertising budget", "media plan", "brief / campaign brief"],
+        ["outsourcing", "outsource", "delocalize", "procurement"],
+        ["wholesaler", "retailers", "distribution channel", "outlets"],
+        ["reworking", "scrapping", "service", "warranties"],
+        ["product line", "product mix", "product features", "product differentiation"],
+        ["glocalization", "logic", "intuition", "confrontation", "compromise", "lose face", "collectivist"],
+    ]
+
+    for v in vocab:
+        tl = v["term"].lower()
+        # clozePrompt
+        if tl in gap_map:
+            v["clozePrompt"] = gap_map[tl]
+        else:
+            defn = v["definition"].rstrip(".")
+            v["clozePrompt"] = f"__________ — {defn}."
+
+        # confusableWith
+        related: list[str] = []
+        for grp in trap_groups:
+            if any(tl == g.lower() or tl.startswith(g.lower().split()[0]) and g.lower() in tl for g in grp):
+                for g in grp:
+                    if g.lower() != tl and g not in related:
+                        related.append(g)
+        v["confusableWith"] = related
+
+
+def build_trap_duels() -> list[dict]:
+    return [
+        {"id": 1, "pair": "market skimming vs market penetration", "prompt": "Setting a HIGH initial price for a new product to maximize revenue before rivals appear:", "options": ["market skimming", "market penetration"], "answer": "market skimming", "hint": "high price + maximum revenue = hớt váng"},
+        {"id": 2, "pair": "market skimming vs market penetration", "prompt": "Setting a LOW price to sell a large volume and quickly increase market share:", "options": ["market skimming", "market penetration"], "answer": "market penetration", "hint": "low price + large volume = thâm nhập"},
+        {"id": 3, "pair": "pull strategy vs push strategy", "prompt": "Strategy based on CURRENT demand (JIT / Kanban), buying or producing only when needed:", "options": ["pull strategy", "push strategy"], "answer": "pull strategy", "hint": "current demand + JIT/Kanban"},
+        {"id": 4, "pair": "pull strategy vs push strategy", "prompt": "Strategy based on ESTIMATED FUTURE demand (MRP), allowing for safety stocks and lead times:", "options": ["pull strategy", "push strategy"], "answer": "push strategy", "hint": "estimated future demand + safety stocks"},
+        {"id": 5, "pair": "corporate branding vs individual branding", "prompt": "Including the company name on ALL its products (e.g., Philips, Virgin, Yamaha):", "options": ["corporate branding", "individual branding"], "answer": "corporate branding", "hint": "company name on all products"},
+        {"id": 6, "pair": "corporate branding vs individual branding", "prompt": "Giving EACH product its own brand name (e.g., Pampers, Gillette of P&G):", "options": ["corporate branding", "individual branding"], "answer": "individual branding", "hint": "own brand name for each product"},
+        {"id": 7, "pair": "word-of-mouth vs viral marketing", "prompt": "Free informal communication when satisfied customers recommend products to their friends:", "options": ["word-of-mouth", "viral marketing"], "answer": "word-of-mouth", "hint": "friends + recommend (truyền miệng)"},
+        {"id": 8, "pair": "word-of-mouth vs viral marketing", "prompt": "Encouraging consumers to forward an online marketing message rapidly via peer-to-peer networks:", "options": ["word-of-mouth", "viral marketing"], "answer": "viral marketing", "hint": "online + peer-to-peer / forward"},
+        {"id": 9, "pair": "advertising vs sales promotion", "prompt": "Informing and persuading consumers over the long term about products and services:", "options": ["advertising", "sales promotion"], "answer": "advertising", "hint": "inform & persuade (dài hạn)"},
+        {"id": 10, "pair": "advertising vs sales promotion", "prompt": "Short-term incentives (discounts, free samples, competitions) to encourage immediate purchases:", "options": ["advertising", "sales promotion"], "answer": "sales promotion", "hint": "short-term incentives / discounts / samples"},
+        {"id": 11, "pair": "outsourcing vs delocalizing", "prompt": "Buying processed materials or using OTHER companies to do work previously done in-house:", "options": ["outsourcing", "delocalizing"], "answer": "outsourcing", "hint": "other companies (thuê ngoài)"},
+        {"id": 12, "pair": "outsourcing vs delocalizing", "prompt": "Moving your own factories to another region or country with lower costs:", "options": ["outsourcing", "delocalizing"], "answer": "delocalizing", "hint": "move factories to another country"},
+        {"id": 13, "pair": "wholesaler vs retailer", "prompt": "An intermediary that stocks manufacturers' goods and sells them to RETAILERS:", "options": ["wholesaler", "retailer"], "answer": "wholesaler", "hint": "sells to retailers (bán buôn)"},
+        {"id": 14, "pair": "wholesaler vs retailer", "prompt": "A business that sells goods or merchandise directly to INDIVIDUAL CONSUMERS:", "options": ["wholesaler", "retailer"], "answer": "retailer", "hint": "sells to individual consumers (bán lẻ)"},
+        {"id": 15, "pair": "linear-active vs multi-active vs reactive", "prompt": "Organized, rational, do ONE thing at a time, and respect rules and contracts (Germany, USA):", "options": ["linear-active", "multi-active", "reactive"], "answer": "linear-active", "hint": "one thing, rules (Đức/Mỹ)"},
+        {"id": 16, "pair": "linear-active vs multi-active vs reactive", "prompt": "Value emotions and personal relationships, do MANY things at once (Southern Europe, Latin America):", "options": ["linear-active", "multi-active", "reactive"], "answer": "multi-active", "hint": "many things, emotions (Ý/Latin)"},
+        {"id": 17, "pair": "linear-active vs multi-active vs reactive", "prompt": "Listen first, avoid confrontation, rarely interrupt, and avoid losing face (Vietnam, Japan):", "options": ["linear-active", "multi-active", "reactive"], "answer": "reactive", "hint": "listen, no lose face (Á)"},
+        {"id": 18, "pair": "reworking vs scrapping", "prompt": "Changing or improving a defective product or service (fixing defects):", "options": ["reworking", "scrapping"], "answer": "reworking", "hint": "improving / fixing (sửa lỗi)"},
+        {"id": 19, "pair": "reworking vs scrapping", "prompt": "Getting rid of defective things which are no longer useful or wanted:", "options": ["reworking", "scrapping"], "answer": "scrapping", "hint": "getting rid of (vứt bỏ)"},
+        {"id": 20, "pair": "product line vs product mix", "prompt": "Groups of CLOSELY RELATED products sold to the same customer groups through the same outlets:", "options": ["product line", "product mix"], "answer": "product line", "hint": "closely related products (1 dòng)"},
+        {"id": 21, "pair": "product line vs product mix", "prompt": "ALL the different products, brands, and items that a company sells:", "options": ["product line", "product mix"], "answer": "product mix", "hint": "all the different products (toàn danh mục)"},
+    ]
+
+
+def main() -> None:
+    vocab_md = (SRC_DIR / "01_SO_TAY_TU_VUNG_10_UNITS_TAKD.md").read_text(encoding="utf-8")
+    part1_md = (SRC_DIR / "02_BAI_TAP_PART_I_MATCH_UP_GAPS_ABCD_TAKD.md").read_text(encoding="utf-8")
+    part2_md = (SRC_DIR / "03_PART_II_READING_FULL_10_UNITS_TAKD.md").read_text(encoding="utf-8")
+    cv_md = (SRC_DIR / "04_PART_III_WRITING_CV_MASTER_TAKD.md").read_text(encoding="utf-8")
+    letter_md = (SRC_DIR / "05_PART_III_WRITING_COVER_LETTER_VA_EMAIL_TAKD.md").read_text(encoding="utf-8")
+    exam_md = (SRC_DIR / "06_BO_5_DE_THI_THU_IN_RA_LAM_TAKD.md").read_text(encoding="utf-8")
+    ans_md = (SRC_DIR / "07_DAP_AN_VA_RUBRIC_5_DE_THI_THU_TAKD.md").read_text(encoding="utf-8")
+    cheat_md = (SRC_DIR / "08_HOC_THUOC_WRITING_SIEU_CHUNG_1_TO_TAKD.md").read_text(encoding="utf-8")
+    cuon1_md = CUON1_FILE.read_text(encoding="utf-8") if CUON1_FILE.exists() else ""
+
+    confusable_pairs, vocab = parse_vocab(vocab_md)
+    part1 = parse_part1_exercises(part1_md)
+    if cuon1_md:
+        part1["abcdItems"] = parse_cuon1_abcd(cuon1_md, part1["abcdItems"])
+    enrich_vocab(vocab, part1["gapSets"])
+    part1["trapDuelItems"] = build_trap_duels()
+    part2 = parse_part2_reading(part2_md)
+    writing = parse_writing(cv_md, letter_md, cheat_md)
+    mock_exams = parse_mock_exams(exam_md, ans_md)
+
+    data = {
+        "meta": {
+            "subject": "Tiếng Anh Kinh Doanh (TAKD)",
+            "course": "English for Business Studies (3rd Ed.) — Ian MacKenzie",
+            "durationMinutes": 75,
+            "priorityOrder": [12, 11, 13, 5, 1, 4, 7, 8, 9, 10],
+        },
+        "confusablePairs": confusable_pairs,
+        "vocab": vocab,
+        "part1": part1,
+        "part2": part2,
+        "writing": writing,
+        "mockExams": mock_exams,
+    }
+
+    OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    OUT_FILE.write_text(
+        "window.TAKD_DATA=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
+        encoding="utf-8",
+    )
+
+    mu_total = sum(len(s["items"]) for s in part1["matchupSets"])
+    gap_total = sum(len(s["items"]) for s in part1["gapSets"])
+    q_total = sum(len(u["questions"]) for u in part2["readingUnits"])
+
+    print(f"confusablePairs : {len(confusable_pairs)}")
+    core_cnt = sum(1 for v in vocab if v.get("coreBook"))
+    ext_cnt = len(vocab) - core_cnt
+    print(f"vocab           : {len(vocab)} (coreBook={core_cnt}, extendedBook={ext_cnt})")
+    print(f"matchupItems    : {mu_total} ({len(part1['matchupSets'])} sets)")
+    print(f"gapItems        : {gap_total} ({len(part1['gapSets'])} sets)")
+    print(f"abcdItems       : {len(part1['abcdItems'])}")
+    print(f"trapDuelItems   : {len(part1['trapDuelItems'])}")
+    print(f"cutPasteFormulas: {len(part2['cutPasteFormulas'])}")
+    print(f"plcMatrix       : {len(part2['plcMatrix'])}")
+    print(f"readingUnits    : {len(part2['readingUnits'])} ({q_total} questions)")
+    print(f"writingPositions: {len(writing['positions'])}")
+    print(f"mockExams       : {len(mock_exams)}")
+
+    assert len(confusable_pairs) == 10
+    assert len(vocab) >= 100
+    assert mu_total == 30
+    assert gap_total == 20
+    assert len(part1["abcdItems"]) >= 24
+    assert len(part1["trapDuelItems"]) == 21
+    assert len(part2["plcMatrix"]) == 4
+    assert len(part2["readingUnits"]) == 9
+    assert q_total >= 45
+    assert len(mock_exams) == 5
+    print("ALL DATA ASSERTIONS PASSED.")
+
+
+if __name__ == "__main__":
+    main()
