@@ -405,9 +405,8 @@
       return `
         <div class="p1-master-bar">
           <div class="p1-stat-chips">
-            <span class="badge">Lượt làm: ∞ Không giới hạn</span>
             <span class="badge badge-done">Chính xác: ${acc}% (${st.totalCorrect}/${st.totalAnswered})</span>
-            <span class="streak-pill">🔥 Chuỗi đúng: ${st.streak} (Kỷ lục: ${st.bestStreak})</span>
+            <span class="streak-pill">🔥 Chuỗi: ${st.streak} (Kỷ lục: ${st.bestStreak})</span>
             <span class="badge badge-warn">SM-2 cần ôn: ${dueCount}</span>
           </div>
           <div class="p1-heatmap">${unitPills}</div>
@@ -968,20 +967,19 @@
       return `
         <div class="section-header">
           <div>
-            <h1 class="section-title">Part I Master: Luyện Bài Tập Từ Vựng (3.0 điểm)</h1>
-            <p class="section-sub">Sinh đề vô hạn không giới hạn lượt làm · 120 thuật ngữ · Bẫy 10 cặp dễ nhầm · Thuật toán ôn SM-2.</p>
+            <h1 class="section-title">Part I · Vocabulary (3.0đ)</h1>
           </div>
         </div>
         ${renderTopDashboard()}
         <div class="card">
           <div class="sub-tabs">
-            <button type="button" class="sub-tab ${p1.sub === "exam" ? "active" : ""}" data-p1sub="exam">🎯 Đề Thi 3.0đ (∞)</button>
-            <button type="button" class="sub-tab ${p1.sub === "matchup" ? "active" : ""}" data-p1sub="matchup">🔗 Match-up &amp; Nối thẻ</button>
-            <button type="button" class="sub-tab ${p1.sub === "gaps" ? "active" : ""}" data-p1sub="gaps">📝 Fill in Gaps (∞)</button>
-            <button type="button" class="sub-tab ${p1.sub === "abcd" ? "active" : ""}" data-p1sub="abcd">⚡ ABCD Smart-Trap</button>
-            <button type="button" class="sub-tab ${p1.sub === "duel" ? "active" : ""}" data-p1sub="duel">⚔️ Đấu bẫy 10 cặp</button>
-            <button type="button" class="sub-tab ${p1.sub === "typing" ? "active" : ""}" data-p1sub="typing">⌨️ Gõ chính tả</button>
-            <button type="button" class="sub-tab ${p1.sub === "wrong" ? "active" : ""}" data-p1sub="wrong">♻️ Kho sai (${s.wrongBank.length})</button>
+            <button type="button" class="sub-tab ${p1.sub === "exam" ? "active" : ""}" data-p1sub="exam">Đề 3.0đ</button>
+            <button type="button" class="sub-tab ${p1.sub === "matchup" ? "active" : ""}" data-p1sub="matchup">Match-up</button>
+            <button type="button" class="sub-tab ${p1.sub === "gaps" ? "active" : ""}" data-p1sub="gaps">Fill in Gaps</button>
+            <button type="button" class="sub-tab ${p1.sub === "abcd" ? "active" : ""}" data-p1sub="abcd">ABCD</button>
+            <button type="button" class="sub-tab ${p1.sub === "duel" ? "active" : ""}" data-p1sub="duel">10 Cặp bẫy</button>
+            <button type="button" class="sub-tab ${p1.sub === "typing" ? "active" : ""}" data-p1sub="typing">Gõ chính tả</button>
+            <button type="button" class="sub-tab ${p1.sub === "wrong" ? "active" : ""}" data-p1sub="wrong">Câu sai (${s.wrongBank.length})</button>
           </div>
           ${content}
         </div>

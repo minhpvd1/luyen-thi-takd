@@ -138,9 +138,8 @@
       return `
         <div class="p1-master-bar">
           <div class="p1-stat-chips">
-            <span class="badge">9 Bài Đọc · ${totalQ} Câu Hỏi</span>
-            <span class="badge badge-done">Đã nắm chắc: ${doneQ} / ${totalQ}</span>
-            <span class="badge badge-warn">100% Đáp án Cắt-Dán từ bài đọc</span>
+            <span class="badge">9 bài · ${totalQ} câu</span>
+            <span class="badge badge-done">Đã nắm: ${doneQ} / ${totalQ}</span>
           </div>
           <div class="p1-heatmap">${pills}</div>
         </div>
@@ -175,10 +174,10 @@
           <h2 style="margin:0;font-size:1.15rem;">${esc(unit.title)}</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm ${p2.pinPassage ? "btn-primary" : ""}" id="p2-pin-passage">
-              ${p2.pinPassage ? "📌 Đang ghim bài đọc" : "📌 Ghim bài đọc"}
+              ${p2.pinPassage ? "📌 Đang ghim" : "📌 Ghim bài"}
             </button>
             <button type="button" class="btn btn-sm ${p2.showBilingual ? "btn-primary" : ""}" id="p2-toggle-bilingual">
-              ${p2.showBilingual ? "🇻🇳 Ẩn dịch tiếng Việt" : "🇻🇳 Dịch song ngữ bài đọc"}
+              ${p2.showBilingual ? "Ẩn dịch" : "🇻🇳 Dịch bài"}
             </button>
           </div>
         </div>
@@ -233,10 +232,10 @@
                 <textarea class="textarea" rows="2" data-p2-ans="${qKey}" placeholder="Cắt-dán hoặc gõ câu trả lời từ đoạn văn bên trên...">${esc(userVal)}</textarea>
 
                 <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-sm ${hinted ? "btn-primary" : ""}" data-p2-hint="${qKey}">${hinted ? "Ẩn gợi ý" : "🔍 Gợi ý & Bôi vàng trong bài"}</button>
-                  <button type="button" class="btn btn-sm ${g ? "btn-primary" : ""}" data-p2-grade="${qKey}">${g ? "Ẩn chấm điểm" : "⚡ Chấm câu này (0.5đ)"}</button>
-                  <button type="button" class="btn btn-sm ${revealed ? "btn-done" : ""}" data-p2-rev="${qKey}">${revealed ? "Ẩn đáp án" : "✅ Đáp án Cắt-Dán (Max điểm)"}</button>
-                  <button type="button" class="btn btn-sm ${explained ? "btn-primary" : ""}" data-p2-exp="${qKey}">${explained ? "Ẩn giải thích" : "💡 Giải thích dễ hiểu"}</button>
+                  <button type="button" class="btn btn-sm ${hinted ? "btn-primary" : ""}" data-p2-hint="${qKey}">${hinted ? "Ẩn gợi ý" : "🔍 Gợi ý"}</button>
+                  <button type="button" class="btn btn-sm ${g ? "btn-primary" : ""}" data-p2-grade="${qKey}">${g ? "Ẩn chấm" : "⚡ Chấm (0.5đ)"}</button>
+                  <button type="button" class="btn btn-sm ${revealed ? "btn-done" : ""}" data-p2-rev="${qKey}">${revealed ? "Ẩn đáp án" : "✅ Đáp án"}</button>
+                  <button type="button" class="btn btn-sm ${explained ? "btn-primary" : ""}" data-p2-exp="${qKey}">${explained ? "Ẩn giải thích" : "💡 Giải thích"}</button>
                 </div>
 
                 ${
@@ -262,8 +261,8 @@
                 ${
                   revealed
                     ? `<div class="answer-reveal">
-                        <div><strong>⭐ Đáp án Cắt-Dán Siêu Dễ (Chép nguyên từ bài đọc — Ăn trọn điểm):</strong><br/>${esc(q.easyAnswer)}</div>
-                        ${q.easyAnswer !== q.answer ? `<div style="margin-top:6px;font-size:0.84rem;color:var(--ink-secondary);"><strong>📘 Bản gốc Cambridge (Tham khảo):</strong> ${esc(q.answer)}</div>` : ""}
+                        <div><strong>Đáp án (theo bài đọc):</strong><br/>${esc(q.easyAnswer)}</div>
+                        ${q.easyAnswer !== q.answer ? `<div style="margin-top:6px;font-size:0.84rem;color:var(--ink-secondary);"><strong>Tham khảo Cambridge:</strong> ${esc(q.answer)}</div>` : ""}
                       </div>`
                     : ""
                 }
@@ -443,17 +442,16 @@
       return `
         <div class="section-header">
           <div>
-            <h1 class="section-title">Part II Master: Reading &amp; Cắt-Dán Max Điểm (3.0 điểm)</h1>
-            <p class="section-sub">Đáp án cắt-dán 100% nguyên văn từ bài đọc · Chấm tự động theo từ khóa · Song ngữ Việt–Anh · Bôi vàng dẫn chứng.</p>
+            <h1 class="section-title">Part II · Reading (3.0đ)</h1>
           </div>
         </div>
         ${renderTopBar()}
         <div class="card">
           <div class="sub-tabs">
-            <button type="button" class="sub-tab ${p2.sub === "practice" ? "active" : ""}" data-p2sub="practice">📖 Luyện 9 Bài Đọc (45 câu)</button>
-            <button type="button" class="sub-tab ${p2.sub === "exam" ? "active" : ""}" data-p2sub="exam">🎯 Thi Thử Part II (14 đề · ∞)</button>
-            <button type="button" class="sub-tab ${p2.sub === "tf" ? "active" : ""}" data-p2sub="tf">⚖️ Luyện Bẫy True/False</button>
-            <button type="button" class="sub-tab ${p2.sub === "plc" ? "active" : ""}" data-p2sub="plc">🧩 5 Khuôn &amp; Ma Trận 16 ô PLC</button>
+            <button type="button" class="sub-tab ${p2.sub === "practice" ? "active" : ""}" data-p2sub="practice">9 Bài đọc</button>
+            <button type="button" class="sub-tab ${p2.sub === "exam" ? "active" : ""}" data-p2sub="exam">Thi thử (14 đề)</button>
+            <button type="button" class="sub-tab ${p2.sub === "tf" ? "active" : ""}" data-p2sub="tf">True / False</button>
+            <button type="button" class="sub-tab ${p2.sub === "plc" ? "active" : ""}" data-p2sub="plc">5 Khuôn &amp; PLC</button>
           </div>
           ${body}
         </div>

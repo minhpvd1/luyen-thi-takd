@@ -1035,7 +1035,6 @@ tr:nth-child(even) td { background: var(--bg-table-stripe); }
 }
 
 /* Chill Half-Screen Density Mode */
-html[data-density="chill"] .trans-tip-bar,
 html[data-density="chill"] .section-sub {
   display: none !important;
 }
@@ -1060,18 +1059,7 @@ html[data-density="chill"] .sub-tabs {
   margin-bottom: 10px;
 }
 
-.trans-tip-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  background: var(--bg-sidebar);
-  border-bottom: 1px solid var(--border-soft);
-  color: var(--ink-secondary);
-  font-size: 0.79rem;
-  text-align: center;
-  padding: 5px 14px;
-}
+/* Quick Translation UI (Highlight Selection) */
 .vi-trans-head {
   display: flex;
   justify-content: space-between;

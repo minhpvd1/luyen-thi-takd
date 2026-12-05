@@ -16,7 +16,6 @@
       font: "sans",
       layout: "medium",
       density: "normal",
-      tipDismissed: false,
       fontSize: 16.5,
       warmth: 10,
     },
@@ -139,7 +138,7 @@
   const LAYOUT_ORDER = ["compact", "medium", "wide", "full"];
 
   function applyPrefs() {
-    const { theme, font, layout = "medium", density = "normal", tipDismissed = false, fontSize, warmth } = state.prefs;
+    const { theme, font, layout = "medium", density = "normal", fontSize, warmth } = state.prefs;
     document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.setAttribute("data-font", font);
     document.documentElement.setAttribute("data-layout", layout);
@@ -147,9 +146,6 @@
     document.documentElement.style.setProperty("--base-size", `${fontSize}px`);
     const veil = document.getElementById("warmth-veil");
     veil.style.background = `rgba(228, 162, 68, ${(warmth / 100) * 0.45})`;
-
-    const tipBar = document.getElementById("trans-tip-bar");
-    if (tipBar) tipBar.hidden = !!tipDismissed;
 
     const chillBtn = document.getElementById("btn-chill-toggle");
     if (chillBtn) {
@@ -223,8 +219,7 @@
     return `
       <div class="section-header">
         <div>
-          <h1 class="section-title">Phòng Luyện Thi Tiếng Anh Kinh Doanh (TAKD)</h1>
-          <p class="section-sub">Trà Sữa Oolong · Đủ 10 Units EBS 3rd Ed + 70 câu Part I + 9 bài Reading + Writing Studio 0.25đ + 5 Đề Thi Thử 75 phút</p>
+          <h1 class="section-title">Ôn Thi Tiếng Anh Kinh Doanh</h1>
         </div>
         <button type="button" class="btn btn-primary" data-go="mock">Làm ngay Đề Thi Thử 75p →</button>
       </div>
@@ -477,8 +472,7 @@
     return `
       <div class="section-header">
         <div>
-          <h1 class="section-title">Sổ Tay Từ Vựng 10 Units (${D.vocab.length} thuật ngữ)</h1>
-          <p class="section-sub">Học theo cột Từ khóa bắt nhanh 2 giây — không cần thuộc cả câu dài.</p>
+          <h1 class="section-title">Sổ Tay Từ Vựng (${D.vocab.length} thuật ngữ)</h1>
         </div>
         <button type="button" class="btn" id="btn-toggle-confusable">${ui.showConfusable ? "Ẩn" : "Xem"} 10 cặp từ dễ nhầm</button>
       </div>
@@ -773,8 +767,7 @@
     return `
       <div class="section-header">
         <div>
-          <h1 class="section-title">Part III: Writing Studio &amp; Chấm Rubric 0.25đ (4.0 điểm)</h1>
-          <p class="section-sub">Khung v6.0 Siêu Chung (80% CV + 20% Cover Letter / 6 dạng Business Email) — đã test 12.000 biến thể.</p>
+          <h1 class="section-title">Part III · Writing (4.0đ)</h1>
         </div>
       </div>
 
@@ -827,8 +820,7 @@
     return `
       <div class="section-header">
         <div>
-          <h1 class="section-title">5 Đề Thi Thử Chuẩn Phòng Thi (75 phút · 10.0 điểm)</h1>
-          <p class="section-sub">Tự động chấm Part I (3.0đ), đối chiếu Part II (3.0đ) và chấm Rubric Part III (4.0đ).</p>
+          <h1 class="section-title">5 Đề Thi Thử (75 phút · 10.0đ)</h1>
         </div>
       </div>
 
@@ -1080,13 +1072,7 @@
       state.prefs.density = state.prefs.density === "chill" ? "normal" : "chill";
       applyPrefs();
       saveState();
-      showToast(state.prefs.density === "chill" ? "Đã bật chế độ Gọn (Chia 2 tab siêu êm)" : "Đã trở về chế độ Chuẩn");
-      return;
-    }
-    if (t.id === "btn-close-tip") {
-      state.prefs.tipDismissed = true;
-      applyPrefs();
-      saveState();
+      showToast(state.prefs.density === "chill" ? "Đã bật chế độ Gọn" : "Đã trở về chế độ Chuẩn");
       return;
     }
     if (t.id === "btn-font-dec") {
