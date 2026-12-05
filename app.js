@@ -16,6 +16,7 @@
       font: "sans",
       layout: "medium",
       density: "normal",
+      stickyHeader: true,
       fontSize: 16.5,
       warmth: 10,
     },
@@ -138,12 +139,21 @@
   const LAYOUT_ORDER = ["compact", "medium", "wide", "full"];
 
   function applyPrefs() {
-    const { theme, font, layout = "medium", density = "normal", fontSize, warmth } = state.prefs;
+    const { theme, font, layout = "medium", density = "normal", stickyHeader = true, fontSize, warmth } = state.prefs;
     document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.setAttribute("data-font", font);
     document.documentElement.setAttribute("data-layout", layout);
     document.documentElement.setAttribute("data-density", density);
+    document.documentElement.setAttribute("data-sticky-header", stickyHeader ? "on" : "off");
     document.documentElement.style.setProperty("--base-size", `${fontSize}px`);
+
+    const stickyBtn = document.getElementById("btn-sticky-toggle");
+    if (stickyBtn) {
+      stickyBtn.classList.toggle("active", !!stickyHeader);
+      stickyBtn.title = stickyHeader
+        ? "Đang ghim thanh menu (bấm để thả trôi khi lướt xuống)"
+        : "Đang thả trôi thanh menu (bấm để ghim lại)";
+    }
     const veil = document.getElementById("warmth-veil");
     veil.style.background = `rgba(228, 162, 68, ${(warmth / 100) * 0.45})`;
 
@@ -1066,6 +1076,13 @@
       applyPrefs();
       saveState();
       showToast(`Bố cục màn hình: ${LAYOUT_LABELS[next]}`);
+      return;
+    }
+    if (t.id === "btn-sticky-toggle") {
+      state.prefs.stickyHeader = state.prefs.stickyHeader === false;
+      applyPrefs();
+      saveState();
+      showToast(state.prefs.stickyHeader ? "Đã ghim thanh menu" : "Đã thả trôi thanh menu — lướt xuống siêu thoáng");
       return;
     }
     if (t.id === "btn-chill-toggle") {

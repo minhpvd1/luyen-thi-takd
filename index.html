@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-theme="milk-tea" data-font="sans" data-layout="medium" data-density="normal">
+<html lang="vi" data-theme="milk-tea" data-font="sans" data-layout="medium" data-density="normal" data-sticky-header="on">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261205h" />
+  <link rel="stylesheet" href="styles.css?v=20261205i" />
 </head>
 <body>
   <!-- Warm Amber Blue-Light Filter Veil -->
@@ -37,6 +37,10 @@
       <div id="global-progress-pill" class="progress-pill" title="Tiến độ tổng thể">
         <span id="progress-pill-text">0% sẵn sàng</span>
       </div>
+
+      <button type="button" id="btn-sticky-toggle" class="pill-btn active" title="Bật/tắt cố định thanh menu khi lướt xuống">
+        📌
+      </button>
 
       <button type="button" id="btn-chill-toggle" class="pill-btn" title="Chế độ Chia Đôi Màn Hình Gọn (vừa học vừa đọc truyện thoải mái)">
         🧋 Gọn
@@ -128,10 +132,10 @@
   <!-- Toast notification -->
   <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
-  <script src="data/takd-data.js?v=20261205h"></script>
-  <script src="part1-engine.js?v=20261205h"></script>
-  <script src="part2-engine.js?v=20261205h"></script>
-  <script src="app.js?v=20261205h"></script>
-  <script src="translate-helper.js?v=20261205h"></script>
+  <script src="data/takd-data.js?v=20261205i"></script>
+  <script src="part1-engine.js?v=20261205i"></script>
+  <script src="part2-engine.js?v=20261205i"></script>
+  <script src="app.js?v=20261205i"></script>
+  <script src="translate-helper.js?v=20261205i"></script>
 </body>
 </html>
