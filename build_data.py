@@ -752,33 +752,44 @@ def enrich_reading_questions(reading_units: list[dict], vocab: list[dict]) -> No
                     break
             q["keywords"] = kws
 
-            # 3. Classify formula & build plain-Vietnamese explanation
+            # 3. Classify formula & build plain-Vietnamese explanation + verbatim easyAnswer
+            sent_clean = best_sent.rstrip(". ")
             if q["isTF"]:
                 q["formulaTip"] = 'TRUE: "TRUE. According to the text, \\"[chép câu chứng minh]\\"." | FALSE: "FALSE. The text states that \\"[câu đúng trong bài]\\", not \\"[ý sai đề bài]\\"."'
                 tf_word = q.get("tfValue") or ("FALSE" if "FALSE" in ans.upper() else "TRUE")
+                q["easyAnswer"] = f'{tf_word}. According to the text, "{best_sent}"'
                 q["explainVi"] = (
                     f"Câu này đáp án là {tf_word}. Mẹo làm nhanh: Đọc câu khẳng định của đề, dò xem câu chứng minh trong bài có nói ngược lại không (để ý các từ bẫy như 'only', 'always', 'never', 'huge'). "
                     f"Khi đi thi PHẢI ghi rõ {tf_word} kèm câu trích dẫn nguyên văn từ đoạn bôi vàng bên trên mới được trọn 0.5đ (chỉ ghi True/False sẽ bị mất nửa điểm)."
                 )
             elif "tình huống" in q["rawPrompt"].lower() or "(case)" in p_low or "should" in p_low or "what stage" in p_low or "why might" in p_low or "why is a" in p_low:
                 q["formulaTip"] = '[Kết luận ngắn]. According to the passage, [chép câu chứng minh]. Therefore, [hệ quả].'
+                verdict = ans.split(";")[0].split(".")[0].strip()
+                q["easyAnswer"] = f'{verdict}. According to the text, "{best_sent}"'
                 q["explainVi"] = (
                     "Đây là câu hỏi tình huống (Case): Đề đưa ra một ví dụ thực tế để anh áp dụng đúng nguyên lý trong đoạn bôi vàng. "
                     "Cách ăn trọn điểm: (1) Trả lời thẳng kết luận ngắn ngay đầu câu, (2) Ghép cụm 'According to the passage, ...' rồi chép ý chứng minh trong câu bôi vàng."
                 )
             elif "difference between" in p_low or "whereas" in ans.lower():
                 q["formulaTip"] = 'According to the text, [X + mô tả X], whereas [Y + mô tả Y].'
+                q["easyAnswer"] = f'According to the text, {sent_clean}.'
                 q["explainVi"] = (
                     "Đây là câu hỏi phân biệt 2–3 khái niệm: Chỉ cần tóm tắt đặc điểm cốt lõi của từng bên từ đoạn bôi vàng rồi nối bằng từ 'whereas' (trong khi đó). "
                     "Mỗi vế chỉ cần 1 cụm danh từ/động từ chính là đủ điểm tối đa."
                 )
             elif p_low.startswith("why"):
                 q["formulaTip"] = 'Because according to the passage, [chép mệnh đề sau because / since / to].'
+                m_because = re.search(r"\b(because|since)\b\s+(.*)$", sent_clean, flags=re.I)
+                if m_because:
+                    q["easyAnswer"] = f'Because according to the text, {m_because.group(2)}.'
+                else:
+                    q["easyAnswer"] = f'According to the text, {sent_clean}.'
                 q["explainVi"] = (
                     "Câu hỏi 'Why' hỏi nguyên nhân: Dò ngay trong câu bôi vàng các từ khóa chỉ lý do như 'because', 'since', 'to', 'so that' rồi cắt nguyên vế sau đó ghép vào mẫu 'Because according to the passage, ...'."
                 )
             else:
                 q["formulaTip"] = 'According to the passage, [chép các ý chính liệt kê trong bài].'
+                q["easyAnswer"] = f'According to the text, {sent_clean}.'
                 q["explainVi"] = (
                     "Câu hỏi tìm thông tin trực tiếp (What / Who / List / State TWO): Dò đúng các từ khóa neo trong câu hỏi vào đoạn bôi vàng bên trên, "
                     "đề hỏi bao nhiêu ý (TWO / THREE / FIVE) thì tách gạch đầu dòng hoặc đánh số (1), (2)... bấy nhiêu ý cho giám khảo dễ chấm."
@@ -860,7 +871,12 @@ def main() -> None:
     assert len(part2["plcMatrix"]) == 4
     assert len(part2["readingUnits"]) == 9
     assert q_total >= 45
-    assert all(q.get("evidence") and q.get("explainVi") and q.get("formulaTip") for u in part2["readingUnits"] for q in u["questions"])
+    assert all(q.get("evidence") and q.get("easyAnswer") and q.get("explainVi") and q.get("formulaTip") for u in part2["readingUnits"] for q in u["questions"])
+    for u in part2["readingUnits"]:
+        for q in u["questions"]:
+            if q.get("isTF"):
+                m_q = re.search(r'"([^"]+)"', q["easyAnswer"])
+                assert m_q and m_q.group(1) in u["passage"], f"Quote mismatch in {u['id']} Q{q['num']}"
     assert len(mock_exams) == 5
     print("ALL DATA ASSERTIONS PASSED.")
 

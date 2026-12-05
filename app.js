@@ -652,7 +652,7 @@
                 <textarea class="textarea" rows="2" data-read-ans="${qKey}" placeholder="Gõ hoặc cắt-dán câu trả lời từ bài đọc...">${esc(userVal)}</textarea>
                 <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                   <button type="button" class="btn btn-sm ${hinted ? "btn-primary" : ""}" data-read-hint="${qKey}">${hinted ? "Ẩn gợi ý" : "🔍 Gợi ý & Bôi vàng trong bài"}</button>
-                  <button type="button" class="btn btn-sm ${revealed ? "btn-done" : ""}" data-read-rev="${qKey}">${revealed ? "Ẩn đáp án" : "✅ Xem đáp án chuẩn"}</button>
+                  <button type="button" class="btn btn-sm ${revealed ? "btn-done" : ""}" data-read-rev="${qKey}">${revealed ? "Ẩn đáp án" : "✅ Xem đáp án Cắt-Dán (Max điểm)"}</button>
                   <button type="button" class="btn btn-sm ${explained ? "btn-primary" : ""}" data-read-exp="${qKey}">${explained ? "Ẩn giải thích" : "💡 Giải thích dễ hiểu"}</button>
                 </div>
                 ${
@@ -666,7 +666,10 @@
                 }
                 ${
                   revealed
-                    ? `<div class="answer-reveal"><strong>Đáp án chuẩn Cambridge:</strong> ${esc(q.answer)}</div>`
+                    ? `<div class="answer-reveal">
+                        <div><strong>⭐ Đáp án Cắt-Dán Siêu Dễ (Chép nguyên từ bài đọc — Ăn trọn điểm):</strong><br/>${esc(q.easyAnswer || q.answer)}</div>
+                        ${q.easyAnswer && q.easyAnswer !== q.answer ? `<div style="margin-top:6px;font-size:0.84rem;color:var(--ink-secondary);"><strong>📘 Bản gốc Cambridge (Tham khảo thêm):</strong> ${esc(q.answer)}</div>` : ""}
+                      </div>`
                     : ""
                 }
                 ${
