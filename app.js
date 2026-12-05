@@ -67,6 +67,9 @@
     plcChecked: false,
     readingUserAns: {},
     readingRevealed: {},
+    readingHint: {},
+    readingExplain: {},
+    activeEvidence: null, // { unitId, qNum, sentence }
     part3Sub: "cv", // cv | cover | email | drill
     slotPosIdx: 0,
     slotCustomPos: "",
@@ -613,12 +616,29 @@
         </div>
 
         <h2 style="margin-top:0;font-size:1.15rem;">${esc(unit.title)}</h2>
-        <div class="passage-box">${esc(unit.passage)}</div>
+        ${
+          ui.activeEvidence && ui.activeEvidence.unitId === unit.id
+            ? `<div class="alert alert-warn" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span>🔍 Đang bôi vàng dẫn chứng trong bài cho <strong>Question ${ui.activeEvidence.qNum}</strong></span>
+                <button type="button" class="btn btn-sm" id="btn-clear-evidence">Tắt bôi vàng</button>
+              </div>`
+            : ""
+        }
+        <div class="passage-box" id="reading-passage-box">${(() => {
+          const ev = ui.activeEvidence && ui.activeEvidence.unitId === unit.id ? ui.activeEvidence.sentence : "";
+          if (ev && unit.passage.includes(ev)) {
+            const idx = unit.passage.indexOf(ev);
+            return esc(unit.passage.slice(0, idx)) + `<mark class="evidence-hl">${esc(ev)}</mark>` + esc(unit.passage.slice(idx + ev.length));
+          }
+          return esc(unit.passage);
+        })()}</div>
 
         ${unit.questions
           .map((q) => {
             const qKey = `${unit.id}-q${q.num}`;
             const revealed = !!ui.readingRevealed[qKey];
+            const hinted = !!ui.readingHint[qKey];
+            const explained = !!ui.readingExplain[qKey];
             const done = !!state.readingDone[qKey];
             const userVal = ui.readingUserAns[qKey] || "";
             return `
@@ -630,12 +650,28 @@
                   </button>
                 </div>
                 <textarea class="textarea" rows="2" data-read-ans="${qKey}" placeholder="Gõ hoặc cắt-dán câu trả lời từ bài đọc...">${esc(userVal)}</textarea>
-                <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
-                  <button type="button" class="btn btn-sm" data-read-rev="${qKey}">${revealed ? "Ẩn đáp án" : "Xem đáp án chuẩn Cambridge"}</button>
+                <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm ${hinted ? "btn-primary" : ""}" data-read-hint="${qKey}">${hinted ? "Ẩn gợi ý" : "🔍 Gợi ý & Bôi vàng trong bài"}</button>
+                  <button type="button" class="btn btn-sm ${revealed ? "btn-done" : ""}" data-read-rev="${qKey}">${revealed ? "Ẩn đáp án" : "✅ Xem đáp án chuẩn"}</button>
+                  <button type="button" class="btn btn-sm ${explained ? "btn-primary" : ""}" data-read-exp="${qKey}">${explained ? "Ẩn giải thích" : "💡 Giải thích dễ hiểu"}</button>
                 </div>
                 ${
+                  hinted
+                    ? `<div class="hint-box">
+                        <div><strong>Từ khóa cần dò trong bài:</strong> ${(q.keywords || []).map((k) => `<span class="kw-pill">${esc(k)}</span>`).join(" ")}</div>
+                        <div style="margin-top:6px;"><strong>Khuôn cắt-dán gợi ý:</strong> <code>${esc(q.formulaTip || "")}</code></div>
+                        ${q.evidence ? `<div style="margin-top:6px;font-size:0.86rem;"><strong>Câu dẫn chứng (đã bôi vàng ở trên):</strong> <em>"${esc(q.evidence)}"</em></div>` : ""}
+                      </div>`
+                    : ""
+                }
+                ${
                   revealed
-                    ? `<div class="answer-reveal"><strong>Đáp án chuẩn:</strong> ${esc(q.answer)}</div>`
+                    ? `<div class="answer-reveal"><strong>Đáp án chuẩn Cambridge:</strong> ${esc(q.answer)}</div>`
+                    : ""
+                }
+                ${
+                  explained
+                    ? `<div class="explain-box"><strong>💡 Phân tích &amp; Giải thích đơn giản:</strong><br/>${esc(q.explainVi || "")}</div>`
                     : ""
                 }
               </div>
@@ -1289,6 +1325,35 @@
     if (t.matches("[data-read-rev]")) {
       const k = t.dataset.readRev;
       ui.readingRevealed[k] = !ui.readingRevealed[k];
+      render();
+      return;
+    }
+    if (t.matches("[data-read-hint]")) {
+      const k = t.dataset.readHint;
+      const next = !ui.readingHint[k];
+      ui.readingHint[k] = next;
+      const unit = D.part2.readingUnits[ui.part2UnitIdx];
+      const qNum = Number(k.split("-q")[1]);
+      const qObj = unit?.questions.find((q) => q.num === qNum);
+      if (next && unit && qObj?.evidence) {
+        ui.activeEvidence = { unitId: unit.id, qNum, sentence: qObj.evidence };
+      } else if (!next && ui.activeEvidence?.qNum === qNum) {
+        ui.activeEvidence = null;
+      }
+      render();
+      if (next) {
+        document.getElementById("reading-passage-box")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      return;
+    }
+    if (t.matches("[data-read-exp]")) {
+      const k = t.dataset.readExp;
+      ui.readingExplain[k] = !ui.readingExplain[k];
+      render();
+      return;
+    }
+    if (t.id === "btn-clear-evidence") {
+      ui.activeEvidence = null;
       render();
       return;
     }

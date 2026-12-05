@@ -683,6 +683,113 @@ def build_trap_duels() -> list[dict]:
     ]
 
 
+STOP_WORDS = {
+    "the", "a", "an", "is", "are", "was", "were", "be", "to", "of", "and", "or",
+    "in", "on", "at", "for", "by", "from", "with", "that", "this", "it", "they",
+    "their", "them", "as", "not", "no", "true", "false", "according", "text",
+    "passage", "states", "what", "why", "who", "how", "when", "where", "which",
+    "two", "three", "four", "five", "companies", "company", "business", "explain",
+    "because", "whereas", "only", "can", "should", "do", "does", "did", "have",
+    "has", "more", "than", "into", "about", "such", "may", "will", "any",
+}
+
+
+def enrich_reading_questions(reading_units: list[dict], vocab: list[dict]) -> None:
+    vocab_vi = {v["term"].lower(): v["vi"] for v in vocab}
+
+    for u in reading_units:
+        passage = u["passage"]
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", passage) if s.strip()]
+        if not sentences:
+            sentences = [passage]
+
+        for q in u["questions"]:
+            prompt = q["prompt"]
+            ans = q["answer"]
+            p_low = prompt.lower()
+
+            # 1. Locate best evidence sentence in passage
+            best_sent = sentences[0]
+            quoted = re.findall(r'"([^"]{6,})"', ans)
+            found_quote = False
+            for qt in quoted:
+                qt_clean = qt.strip(".,;: ")
+                for s in sentences:
+                    if qt_clean.lower() in s.lower():
+                        best_sent = s
+                        found_quote = True
+                        break
+                if found_quote:
+                    break
+
+            if not found_quote:
+                ans_tokens = {
+                    w for w in re.findall(r"[a-zA-Z0-9-]+", ans.lower())
+                    if len(w) > 2 and w not in STOP_WORDS
+                }
+                prompt_tokens = {
+                    w for w in re.findall(r"[a-zA-Z0-9-]+", p_low)
+                    if len(w) > 2 and w not in STOP_WORDS
+                }
+                best_score = -1.0
+                for s in sentences:
+                    s_tokens = set(re.findall(r"[a-zA-Z0-9-]+", s.lower()))
+                    score = 2.0 * len(ans_tokens & s_tokens) + 1.0 * len(prompt_tokens & s_tokens)
+                    if score > best_score:
+                        best_score = score
+                        best_sent = s
+
+            q["evidence"] = best_sent
+
+            # 2. Extract 3-5 English anchor keywords
+            raw_tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9-]{2,}", ans + " " + prompt)
+            kws: list[str] = []
+            for tk in raw_tokens:
+                tl = tk.lower()
+                if tl not in STOP_WORDS and tl not in {k.lower() for k in kws}:
+                    kws.append(tk)
+                if len(kws) >= 5:
+                    break
+            q["keywords"] = kws
+
+            # 3. Classify formula & build plain-Vietnamese explanation
+            if q["isTF"]:
+                q["formulaTip"] = 'TRUE: "TRUE. According to the text, \\"[chép câu chứng minh]\\"." | FALSE: "FALSE. The text states that \\"[câu đúng trong bài]\\", not \\"[ý sai đề bài]\\"."'
+                tf_word = q.get("tfValue") or ("FALSE" if "FALSE" in ans.upper() else "TRUE")
+                q["explainVi"] = (
+                    f"Câu này đáp án là {tf_word}. Mẹo làm nhanh: Đọc câu khẳng định của đề, dò xem câu chứng minh trong bài có nói ngược lại không (để ý các từ bẫy như 'only', 'always', 'never', 'huge'). "
+                    f"Khi đi thi PHẢI ghi rõ {tf_word} kèm câu trích dẫn nguyên văn từ đoạn bôi vàng bên trên mới được trọn 0.5đ (chỉ ghi True/False sẽ bị mất nửa điểm)."
+                )
+            elif "tình huống" in q["rawPrompt"].lower() or "(case)" in p_low or "should" in p_low or "what stage" in p_low or "why might" in p_low or "why is a" in p_low:
+                q["formulaTip"] = '[Kết luận ngắn]. According to the passage, [chép câu chứng minh]. Therefore, [hệ quả].'
+                q["explainVi"] = (
+                    "Đây là câu hỏi tình huống (Case): Đề đưa ra một ví dụ thực tế để anh áp dụng đúng nguyên lý trong đoạn bôi vàng. "
+                    "Cách ăn trọn điểm: (1) Trả lời thẳng kết luận ngắn ngay đầu câu, (2) Ghép cụm 'According to the passage, ...' rồi chép ý chứng minh trong câu bôi vàng."
+                )
+            elif "difference between" in p_low or "whereas" in ans.lower():
+                q["formulaTip"] = 'According to the text, [X + mô tả X], whereas [Y + mô tả Y].'
+                q["explainVi"] = (
+                    "Đây là câu hỏi phân biệt 2–3 khái niệm: Chỉ cần tóm tắt đặc điểm cốt lõi của từng bên từ đoạn bôi vàng rồi nối bằng từ 'whereas' (trong khi đó). "
+                    "Mỗi vế chỉ cần 1 cụm danh từ/động từ chính là đủ điểm tối đa."
+                )
+            elif p_low.startswith("why"):
+                q["formulaTip"] = 'Because according to the passage, [chép mệnh đề sau because / since / to].'
+                q["explainVi"] = (
+                    "Câu hỏi 'Why' hỏi nguyên nhân: Dò ngay trong câu bôi vàng các từ khóa chỉ lý do như 'because', 'since', 'to', 'so that' rồi cắt nguyên vế sau đó ghép vào mẫu 'Because according to the passage, ...'."
+                )
+            else:
+                q["formulaTip"] = 'According to the passage, [chép các ý chính liệt kê trong bài].'
+                q["explainVi"] = (
+                    "Câu hỏi tìm thông tin trực tiếp (What / Who / List / State TWO): Dò đúng các từ khóa neo trong câu hỏi vào đoạn bôi vàng bên trên, "
+                    "đề hỏi bao nhiêu ý (TWO / THREE / FIVE) thì tách gạch đầu dòng hoặc đánh số (1), (2)... bấy nhiêu ý cho giám khảo dễ chấm."
+                )
+
+            # Append brief Vietnamese meaning of matched terms if any
+            matched_vi = [f"{t} ({vi})" for t, vi in vocab_vi.items() if len(t) > 4 and t in (ans + " " + best_sent).lower()]
+            if matched_vi:
+                q["explainVi"] += " Thuật ngữ liên quan: " + ", ".join(matched_vi[:3]) + "."
+
+
 def main() -> None:
     vocab_md = (SRC_DIR / "01_SO_TAY_TU_VUNG_10_UNITS_TAKD.md").read_text(encoding="utf-8")
     part1_md = (SRC_DIR / "02_BAI_TAP_PART_I_MATCH_UP_GAPS_ABCD_TAKD.md").read_text(encoding="utf-8")
@@ -701,6 +808,7 @@ def main() -> None:
     enrich_vocab(vocab, part1["gapSets"])
     part1["trapDuelItems"] = build_trap_duels()
     part2 = parse_part2_reading(part2_md)
+    enrich_reading_questions(part2["readingUnits"], vocab)
     writing = parse_writing(cv_md, letter_md, cheat_md)
     mock_exams = parse_mock_exams(exam_md, ans_md)
 
@@ -752,6 +860,7 @@ def main() -> None:
     assert len(part2["plcMatrix"]) == 4
     assert len(part2["readingUnits"]) == 9
     assert q_total >= 45
+    assert all(q.get("evidence") and q.get("explainVi") and q.get("formulaTip") for u in part2["readingUnits"] for q in u["questions"])
     assert len(mock_exams) == 5
     print("ALL DATA ASSERTIONS PASSED.")
 
