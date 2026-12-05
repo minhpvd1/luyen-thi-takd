@@ -694,10 +694,44 @@ STOP_WORDS = {
 }
 
 
+PASSAGE_VI = {
+    "r-1": "Vài thập kỷ trước, có những công ty định hướng bán hàng tập trung thay đổi suy nghĩ của khách hàng để phù hợp với sản phẩm — theo trường phái 'màu nào cũng được miễn là màu đen'. Sau này khi cạnh tranh tăng, một số công ty chuyển sang định hướng khách hàng, thay đổi sản phẩm theo yêu cầu khách. Ngày nay, các công ty thành công định hướng thị trường: họ đưa khách hàng vào thiết kế sản phẩm, tạo ra thị trường thay vì kiểm soát thị trường. Marketing ngày nay không chỉ là một phòng ban mà là cách làm kinh doanh và phải nằm trong mô tả công việc của mọi người từ lễ tân đến hội đồng quản trị. Hai sai lầm chết người là quá bám vào R&D (quên khách hàng) hoặc chỉ tập trung giành thị phần nhỏ lẻ. Cách tiếp cận tuyến tính cũ (lên ý tưởng, nghiên cứu, phát triển, thử nghiệm, tung ra thị trường) mất quá nhiều thời gian trong thị trường biến động nhanh nên bị coi là chậm phản ứng. Ngoài ra, mọi sản phẩm đi qua 4 giai đoạn vòng đời: giới thiệu, tăng trưởng, bão hòa (doanh số đạt đỉnh và phải nhấn mạnh khác biệt hóa sản phẩm để bảo vệ thị phần) và suy thoái.",
+    "r-2": "Quảng cáo thông báo cho người tiêu dùng về sự tồn tại và lợi ích của sản phẩm/dịch vụ, đồng thời thuyết phục họ mua. Phần lớn công ty thuê công ty quảng cáo, thống nhất bản tóm tắt yêu cầu (mục tiêu, khách hàng mục tiêu, ngân sách) và lập kế hoạch truyền thông. Doanh nghiệp thường chi theo tỷ lệ doanh số hoặc chi ngang bằng đối thủ. Tuy nhiên, quảng cáo truyền thống tốn kém, không phải lúc nào cũng chạm đúng khách mục tiêu và hay làm phiền người xem. Trong khi quảng cáo xây dựng sự quan tâm dài hạn, khuyến mãi (giảm giá tạm thời, mẫu dùng thử) lại tạo động lực ngắn hạn để mua ngay. Ngày nay doanh nghiệp dựa nhiều vào truyền miệng và tiếp thị lan truyền qua mạng ngang hàng với chi phí rất thấp. Dù vậy, lượt xem cao chưa chắc tạo ra doanh số nếu không mang lại hỏi mua và mua thử thực sự.",
+    "r-3": "Hầu hết nhà sản xuất chia sản phẩm thành các dòng sản phẩm liên quan mật thiết, bán qua cùng kênh phân phối và liên tục đánh giá lại danh mục sản phẩm khi nhu cầu khách thay đổi. Có hãng dùng thương hiệu công ty cho mọi sản phẩm (Philips, Yamaha), hãng khác dùng thương hiệu riêng lẻ cho từng sản phẩm (Procter & Gamble với Pampers, Gillette). Các hãng lớn dùng chiến lược đa thương hiệu để lấp đầy kệ siêu thị, thu hút người hay đổi hiệu và chừa ít chỗ cho đối thủ — dù thương hiệu mới có ăn mòn doanh số thương hiệu cũ của chính mình thì doanh số vẫn ở lại trong công ty. Nhờ lòng trung thành thương hiệu, giá trị thị trường của công ty có thể cao hơn nhiều so với giá trị sổ sách (tài sản hữu hình).",
+    "r-4": "Quản trị đóng vai trò sống còn vì thành bại của doanh nghiệp phụ thuộc vào chất lượng nhà quản lý. Theo Peter Drucker, công việc của nhà quản lý gồm 5 nhiệm vụ: lập kế hoạch (đặt mục tiêu và cách đạt được), tổ chức (phân tích công việc, chia nhỏ nhiệm vụ và chọn người thực hiện), điều phối/gắn kết (tạo động lực, giao tiếp, lập nhóm và quyết định lương/thăng chức), đo lường hiệu suất (kiểm tra xem có đạt mục tiêu đề ra không) và phát triển con người. Dù quản trị có thể học được, nhà quản lý vẫn cần dùng trực giác và kinh nghiệm khi xử lý khủng hoảng.",
+    "r-5": "Richard Lewis chia văn hóa kinh doanh thành 3 nhóm: đơn tuyến (linear-active), đa tuyến (multi-active) và phản hồi/lắng nghe (reactive). Nhóm đơn tuyến (Anh, Mỹ, Đức) làm việc có tổ chức, lý trí, làm từng việc một và tôn trọng luật lệ, hợp đồng ('universalists'). Nhóm đa tuyến (Nam Âu, Mỹ Latin) coi trọng cảm xúc, trực giác và quan hệ cá nhân; họ làm nhiều việc cùng lúc và coi trọng quan hệ hơn quy tắc ('particularists'). Nhóm phản hồi ở châu Á (Việt Nam, Nhật Bản, Singapore) lắng nghe trước, tránh đối đầu trực tiếp, ít ngắt lời và tránh làm mất thể diện.",
+    "r-6": "Khi một nhân viên báo nghỉ việc, bộ phận nhân sự trước tiên tìm hiểu lý do nghỉ, xem lại bản mô tả công việc và kiểm tra ứng viên nội bộ. Tiếp theo, công ty đăng tuyển hoặc thuê săn đầu người, nhận CV và thư xin việc, lập danh sách rút gọn (chọn sơ bộ những ứng viên tốt nhất để mời phỏng vấn), kiểm tra người tham chiếu, phỏng vấn, chốt lựa chọn và viết thư cho ứng viên không đạt. Theo sách giáo trình, một CV phải hoàn toàn trung thực (không nói dối kinh nghiệm/kỹ năng), khớp yêu cầu công việc, tối đa 2 trang và không sai chính tả hay ngữ pháp.",
+    "r-7": "Nền kinh tế chia thành 3 khu vực: sơ cấp (nguyên liệu thô), thứ cấp (sản xuất chế biến) và dịch vụ. Trong sản xuất toàn cầu, 'Thuyết Dell về ngăn ngừa xung đột' của Thomas Friedman cho rằng không hai quốc gia nào nằm trong cùng chuỗi cung ứng toàn cầu lớn lại đi đánh nhau, vì người lao động muốn giao hàng đúng lúc (JIT) và hưởng mức sống ngày càng tăng. Gây chiến sẽ làm gián đoạn ngành nghề và khiến quốc gia đó bị loại khỏi chuỗi cung ứng trong thời gian dài.",
+    "r-8": "Doanh nghiệp quản lý tồn kho theo chiến lược kéo (pull) hoặc đẩy (push). Chiến lược kéo như Just-in-Time (JIT) của Toyota dựa trên nhu cầu hiện tại: chỉ mua hoặc sản xuất linh kiện khi cần. Trong hệ thống Kanban, thùng rỗng báo hiệu cần bổ sung hàng, giúp chi phí tồn kho và kho bãi thấp. Ngược lại, chiến lược đẩy như MRP dựa trên dự báo nhu cầu tương lai nên phải dự trữ tồn kho an toàn và tính thời gian chờ vì dự báo không phải lúc nào cũng chính xác.",
+    "r-9": "Trong 'Quality Is Free', Philip B. Crosby khẳng định làm đúng ngay từ đầu không tốn thêm chi phí, còn làm sai sẽ tiêu tốn 15–20% doanh thu cho sửa lỗi, vứt bỏ phế phẩm, bảo dưỡng lặp lại và bảo hành. Quản trị chất lượng toàn diện (TQM) — phát triển ở Mỹ và phổ biến ở Nhật — đòi hỏi toàn bộ nhân viên ở mọi bộ phận phải không ngừng cải tiến. TQM không đảm bảo tuyệt đối bằng 0 lỗi và quá trình cải tiến liên tục không bao giờ dừng lại.",
+}
+
+
 def enrich_reading_questions(reading_units: list[dict], vocab: list[dict]) -> None:
     vocab_vi = {v["term"].lower(): v["vi"] for v in vocab}
 
     for u in reading_units:
+        uid = u["id"]
+        # Patch textbook passage omissions so 100% of exam questions have verbatim evidence
+        if uid == "r-1" and "unresponsive" not in u["passage"]:
+            u["passage"] += (
+                " The old linear marketing approach—getting an idea, researching, developing, testing, and launching—takes too long in fast-changing markets and is unresponsive. "
+                "Meanwhile, every product passes through four stages of the Product Life Cycle: introduction, growth, maturity (where sales peak and companies emphasize product differentiation to defend market share), and decline."
+            )
+        elif uid == "r-2" and "long-term" not in u["passage"]:
+            u["passage"] = u["passage"].replace(
+                "Combined with sales promotions (temporary price reductions, free samples),",
+                "While advertising builds long-term customer interest, sales promotions offer short-term incentives (temporary price reductions, free samples) for immediate purchases. Combined with these promotions,",
+            )
+        elif uid == "r-6" and "preliminary selection" not in u["passage"]:
+            u["passage"] = u["passage"].replace(
+                "creates a shortlist,",
+                "creates a shortlist (a preliminary selection of the best candidates invited for an interview),",
+            )
+        elif uid == "r-9" and "never stops" not in u["passage"]:
+            u["passage"] += " TQM does not guarantee absolute zero defects, and continuous improvement never stops."
+
+        u["passageVi"] = PASSAGE_VI.get(uid, "")
         passage = u["passage"]
         sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", passage) if s.strip()]
         if not sentences:
@@ -800,6 +834,17 @@ def enrich_reading_questions(reading_units: list[dict], vocab: list[dict]) -> No
             if matched_vi:
                 q["explainVi"] += " Thuật ngữ liên quan: " + ", ".join(matched_vi[:3]) + "."
 
+            # 4. Core rubric keywords for automatic grading (2-5 anchor words)
+            rk_raw = re.findall(r"[a-zA-Z0-9-]+", q["easyAnswer"] + " " + ans)
+            rks: list[str] = []
+            for tk in rk_raw:
+                tl = tk.lower()
+                if len(tl) > 2 and tl not in STOP_WORDS and tl not in {x.lower() for x in rks}:
+                    rks.append(tl)
+                if len(rks) >= 5:
+                    break
+            q["rubricKeywords"] = rks
+
 
 def main() -> None:
     vocab_md = (SRC_DIR / "01_SO_TAY_TU_VUNG_10_UNITS_TAKD.md").read_text(encoding="utf-8")
@@ -871,7 +916,8 @@ def main() -> None:
     assert len(part2["plcMatrix"]) == 4
     assert len(part2["readingUnits"]) == 9
     assert q_total >= 45
-    assert all(q.get("evidence") and q.get("easyAnswer") and q.get("explainVi") and q.get("formulaTip") for u in part2["readingUnits"] for q in u["questions"])
+    assert all(u.get("passageVi") for u in part2["readingUnits"])
+    assert all(q.get("evidence") and q["evidence"] in u["passage"] and q.get("easyAnswer") and len(q.get("rubricKeywords", [])) >= 2 and q.get("explainVi") and q.get("formulaTip") for u in part2["readingUnits"] for q in u["questions"])
     for u in part2["readingUnits"]:
         for q in u["questions"]:
             if q.get("isTF"):

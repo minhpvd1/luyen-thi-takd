@@ -60,16 +60,6 @@
     quizIndex: 0,
     quizSelected: null,
     quizScore: 0,
-    part2UnitIdx: 0,
-    showFormulas: true,
-    plcQuizMode: false,
-    plcAnswers: {},
-    plcChecked: false,
-    readingUserAns: {},
-    readingRevealed: {},
-    readingHint: {},
-    readingExplain: {},
-    activeEvidence: null, // { unitId, qNum, sentence }
     part3Sub: "cv", // cv | cover | email | drill
     slotPosIdx: 0,
     slotCustomPos: "",
@@ -540,150 +530,7 @@
 
   // (Part I Master Engine is loaded from part1-engine.js)
 
-  // =========================================================================
-  // 4. PART II: READING & PLC MATRIX
-  // =========================================================================
-  function renderPart2() {
-    const units = D.part2.readingUnits;
-    const unit = units[ui.part2UnitIdx] || units[0];
-
-    return `
-      <div class="section-header">
-        <div>
-          <h1 class="section-title">Part II: Reading &amp; 5 Khuôn Cắt-Dán (3.0 điểm)</h1>
-          <p class="section-sub">Đủ 9 bài đọc phủ 10 Units EBS 3rd Ed + Bảng 16 ô Product Life Cycle (Unit 12).</p>
-        </div>
-        <button type="button" class="btn" id="btn-toggle-formulas">${ui.showFormulas ? "Ẩn" : "Hiện"} 5 Khuôn Cắt-Dán</button>
-      </div>
-
-      ${
-        ui.showFormulas
-          ? `
-            <div class="card" style="margin-bottom:16px;">
-              <h3 style="margin-top:0;">5 Khuôn Cắt-Dán Từ Bài Đọc (Không cần tự viết ngữ pháp)</h3>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th style="width:24%;">Dạng câu hỏi</th><th>Khuôn trả lời cố định</th></tr></thead>
-                  <tbody>
-                    ${D.part2.cutPasteFormulas
-                      .map((f) => `<tr><td><strong>${esc(f.type)}</strong></td><td><code>${esc(f.template)}</code></td></tr>`)
-                      .join("")}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          `
-          : ""
-      }
-
-      <div class="card" style="margin-bottom:16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">Unit 12 · Ma trận 16 ô Product Life Cycle (p. 65)</h3>
-          <button type="button" class="btn btn-sm ${ui.plcQuizMode ? "btn-primary" : ""}" id="btn-toggle-plc-quiz">
-            ${ui.plcQuizMode ? "Đang ở chế độ Tự kiểm tra" : "Chuyển sang Tự kiểm tra"}
-          </button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Giai đoạn</th><th>Sales</th><th>Costs</th><th>Prices</th><th>Promotion</th></tr></thead>
-            <tbody>
-              ${D.part2.plcMatrix
-                .map((row, idx) => {
-                  if (!ui.plcQuizMode) {
-                    return `<tr><td><strong>${esc(row.stage)}</strong></td><td>${esc(row.sales)}</td><td>${esc(row.costs)}</td><td>${esc(row.prices)}</td><td>${esc(row.promotion)}</td></tr>`;
-                  }
-                  return `<tr><td><strong>${esc(row.stage)}</strong></td>${["sales", "costs", "prices", "promotion"]
-                    .map((col) => {
-                      const key = `${idx}-${col}`;
-                      const rev = !!ui.plcAnswers[key];
-                      return `<td><button type="button" class="btn btn-sm" data-plc-cell="${key}">${rev ? esc(row[col]) : "Bấm để xem"}</button></td>`;
-                    })
-                    .join("")}</tr>`;
-                })
-                .join("")}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="sub-tabs">
-          ${units
-            .map(
-              (u, i) => `<button type="button" class="sub-tab ${ui.part2UnitIdx === i ? "active" : ""}" data-p2unit="${i}">${esc(u.title.split(":")[0])}</button>`
-            )
-            .join("")}
-        </div>
-
-        <h2 style="margin-top:0;font-size:1.15rem;">${esc(unit.title)}</h2>
-        ${
-          ui.activeEvidence && ui.activeEvidence.unitId === unit.id
-            ? `<div class="alert alert-warn" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span>🔍 Đang bôi vàng dẫn chứng trong bài cho <strong>Question ${ui.activeEvidence.qNum}</strong></span>
-                <button type="button" class="btn btn-sm" id="btn-clear-evidence">Tắt bôi vàng</button>
-              </div>`
-            : ""
-        }
-        <div class="passage-box" id="reading-passage-box">${(() => {
-          const ev = ui.activeEvidence && ui.activeEvidence.unitId === unit.id ? ui.activeEvidence.sentence : "";
-          if (ev && unit.passage.includes(ev)) {
-            const idx = unit.passage.indexOf(ev);
-            return esc(unit.passage.slice(0, idx)) + `<mark class="evidence-hl">${esc(ev)}</mark>` + esc(unit.passage.slice(idx + ev.length));
-          }
-          return esc(unit.passage);
-        })()}</div>
-
-        ${unit.questions
-          .map((q) => {
-            const qKey = `${unit.id}-q${q.num}`;
-            const revealed = !!ui.readingRevealed[qKey];
-            const hinted = !!ui.readingHint[qKey];
-            const explained = !!ui.readingExplain[qKey];
-            const done = !!state.readingDone[qKey];
-            const userVal = ui.readingUserAns[qKey] || "";
-            return `
-              <div class="q-block">
-                <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:8px;">
-                  <div><strong>Question ${q.num}${q.isTF ? " (True / False → Explain)" : ""}:</strong> ${esc(q.prompt)}</div>
-                  <button type="button" class="btn btn-sm ${done ? "btn-done" : ""}" data-read-done="${qKey}">
-                    ${done ? "✓ Đã nắm" : "Đánh dấu"}
-                  </button>
-                </div>
-                <textarea class="textarea" rows="2" data-read-ans="${qKey}" placeholder="Gõ hoặc cắt-dán câu trả lời từ bài đọc...">${esc(userVal)}</textarea>
-                <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-sm ${hinted ? "btn-primary" : ""}" data-read-hint="${qKey}">${hinted ? "Ẩn gợi ý" : "🔍 Gợi ý & Bôi vàng trong bài"}</button>
-                  <button type="button" class="btn btn-sm ${revealed ? "btn-done" : ""}" data-read-rev="${qKey}">${revealed ? "Ẩn đáp án" : "✅ Xem đáp án Cắt-Dán (Max điểm)"}</button>
-                  <button type="button" class="btn btn-sm ${explained ? "btn-primary" : ""}" data-read-exp="${qKey}">${explained ? "Ẩn giải thích" : "💡 Giải thích dễ hiểu"}</button>
-                </div>
-                ${
-                  hinted
-                    ? `<div class="hint-box">
-                        <div><strong>Từ khóa cần dò trong bài:</strong> ${(q.keywords || []).map((k) => `<span class="kw-pill">${esc(k)}</span>`).join(" ")}</div>
-                        <div style="margin-top:6px;"><strong>Khuôn cắt-dán gợi ý:</strong> <code>${esc(q.formulaTip || "")}</code></div>
-                        ${q.evidence ? `<div style="margin-top:6px;font-size:0.86rem;"><strong>Câu dẫn chứng (đã bôi vàng ở trên):</strong> <em>"${esc(q.evidence)}"</em></div>` : ""}
-                      </div>`
-                    : ""
-                }
-                ${
-                  revealed
-                    ? `<div class="answer-reveal">
-                        <div><strong>⭐ Đáp án Cắt-Dán Siêu Dễ (Chép nguyên từ bài đọc — Ăn trọn điểm):</strong><br/>${esc(q.easyAnswer || q.answer)}</div>
-                        ${q.easyAnswer && q.easyAnswer !== q.answer ? `<div style="margin-top:6px;font-size:0.84rem;color:var(--ink-secondary);"><strong>📘 Bản gốc Cambridge (Tham khảo thêm):</strong> ${esc(q.answer)}</div>` : ""}
-                      </div>`
-                    : ""
-                }
-                ${
-                  explained
-                    ? `<div class="explain-box"><strong>💡 Phân tích &amp; Giải thích đơn giản:</strong><br/>${esc(q.explainVi || "")}</div>`
-                    : ""
-                }
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
-    `;
-  }
+  // (Part II Master Engine is loaded from part2-engine.js)
 
   // =========================================================================
   // 5. PART III: WRITING STUDIO & RUBRIC CHECKER (4.0Đ)
@@ -1134,8 +981,19 @@
     { esc, shuffle, speakEn, addWrongItem, removeWrongItem, showToast }
   );
 
+  const part2Master = window.Part2Master.create(
+    D,
+    () => state,
+    saveState,
+    { esc, shuffle, showToast }
+  );
+
   function renderPart1() {
     return part1Master.render();
+  }
+
+  function renderPart2() {
+    return part2Master.render();
   }
 
   // =========================================================================
@@ -1169,6 +1027,7 @@
       return;
     }
     if (state.tab === "part1" && part1Master.handleClick(t, render)) return;
+    if (state.tab === "part2" && part2Master.handleClick(t, render)) return;
 
     // Appearance popover
     if (t.id === "btn-appearance") {
@@ -1298,72 +1157,6 @@
     }
     if (t.id === "btn-restart-vquiz") {
       startVocabQuiz();
-      render();
-      return;
-    }
-
-    // Part II
-    if (t.id === "btn-toggle-formulas") {
-      ui.showFormulas = !ui.showFormulas;
-      render();
-      return;
-    }
-    if (t.id === "btn-toggle-plc-quiz") {
-      ui.plcQuizMode = !ui.plcQuizMode;
-      ui.plcAnswers = {};
-      render();
-      return;
-    }
-    if (t.matches("[data-plc-cell]")) {
-      const k = t.dataset.plcCell;
-      ui.plcAnswers[k] = !ui.plcAnswers[k];
-      render();
-      return;
-    }
-    if (t.matches("[data-p2unit]")) {
-      ui.part2UnitIdx = Number(t.dataset.p2unit);
-      render();
-      return;
-    }
-    if (t.matches("[data-read-rev]")) {
-      const k = t.dataset.readRev;
-      ui.readingRevealed[k] = !ui.readingRevealed[k];
-      render();
-      return;
-    }
-    if (t.matches("[data-read-hint]")) {
-      const k = t.dataset.readHint;
-      const next = !ui.readingHint[k];
-      ui.readingHint[k] = next;
-      const unit = D.part2.readingUnits[ui.part2UnitIdx];
-      const qNum = Number(k.split("-q")[1]);
-      const qObj = unit?.questions.find((q) => q.num === qNum);
-      if (next && unit && qObj?.evidence) {
-        ui.activeEvidence = { unitId: unit.id, qNum, sentence: qObj.evidence };
-      } else if (!next && ui.activeEvidence?.qNum === qNum) {
-        ui.activeEvidence = null;
-      }
-      render();
-      if (next) {
-        document.getElementById("reading-passage-box")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
-      return;
-    }
-    if (t.matches("[data-read-exp]")) {
-      const k = t.dataset.readExp;
-      ui.readingExplain[k] = !ui.readingExplain[k];
-      render();
-      return;
-    }
-    if (t.id === "btn-clear-evidence") {
-      ui.activeEvidence = null;
-      render();
-      return;
-    }
-    if (t.matches("[data-read-done]")) {
-      const k = t.dataset.readDone;
-      state.readingDone[k] = !state.readingDone[k];
-      saveState();
       render();
       return;
     }
@@ -1514,6 +1307,7 @@
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (state.tab === "part1" && part1Master.handleInput(t)) return;
+    if (state.tab === "part2" && part2Master.handleInput(t)) return;
     if (t.id === "range-font-size") {
       state.prefs.fontSize = Number(t.value);
       applyPrefs();
@@ -1531,8 +1325,6 @@
         inp.focus();
         inp.setSelectionRange(inp.value.length, inp.value.length);
       }
-    } else if (t.matches("[data-read-ans]")) {
-      ui.readingUserAns[t.dataset.readAns] = t.value;
     } else if (t.id === "slot-custom-pos") {
       ui.slotCustomPos = t.value;
       document.querySelector(".mono-preview").textContent = buildSlotPreview();
