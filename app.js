@@ -15,6 +15,8 @@
       theme: "milk-tea",
       font: "sans",
       layout: "medium",
+      density: "normal",
+      tipDismissed: false,
       fontSize: 16.5,
       warmth: 10,
     },
@@ -137,13 +139,23 @@
   const LAYOUT_ORDER = ["compact", "medium", "wide", "full"];
 
   function applyPrefs() {
-    const { theme, font, layout = "medium", fontSize, warmth } = state.prefs;
+    const { theme, font, layout = "medium", density = "normal", tipDismissed = false, fontSize, warmth } = state.prefs;
     document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.setAttribute("data-font", font);
     document.documentElement.setAttribute("data-layout", layout);
+    document.documentElement.setAttribute("data-density", density);
     document.documentElement.style.setProperty("--base-size", `${fontSize}px`);
     const veil = document.getElementById("warmth-veil");
     veil.style.background = `rgba(228, 162, 68, ${(warmth / 100) * 0.45})`;
+
+    const tipBar = document.getElementById("trans-tip-bar");
+    if (tipBar) tipBar.hidden = !!tipDismissed;
+
+    const chillBtn = document.getElementById("btn-chill-toggle");
+    if (chillBtn) {
+      chillBtn.classList.toggle("active", density === "chill");
+      chillBtn.textContent = density === "chill" ? "🧋 Đang Gọn" : "🧋 Gọn";
+    }
 
     document.getElementById("font-size-val").textContent = `${fontSize}px`;
     document.getElementById("range-font-size").value = fontSize;
@@ -1062,6 +1074,19 @@
       applyPrefs();
       saveState();
       showToast(`Bố cục màn hình: ${LAYOUT_LABELS[next]}`);
+      return;
+    }
+    if (t.id === "btn-chill-toggle") {
+      state.prefs.density = state.prefs.density === "chill" ? "normal" : "chill";
+      applyPrefs();
+      saveState();
+      showToast(state.prefs.density === "chill" ? "Đã bật chế độ Gọn (Chia 2 tab siêu êm)" : "Đã trở về chế độ Chuẩn");
+      return;
+    }
+    if (t.id === "btn-close-tip") {
+      state.prefs.tipDismissed = true;
+      applyPrefs();
+      saveState();
       return;
     }
     if (t.id === "btn-font-dec") {

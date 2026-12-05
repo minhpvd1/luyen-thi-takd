@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-theme="milk-tea" data-font="sans" data-layout="medium">
+<html lang="vi" data-theme="milk-tea" data-font="sans" data-layout="medium" data-density="normal">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261205f" />
+  <link rel="stylesheet" href="styles.css?v=20261205g" />
 </head>
 <body>
   <!-- Warm Amber Blue-Light Filter Veil -->
@@ -27,17 +27,21 @@
 
     <nav id="main-tabs" class="main-tabs" aria-label="Phân hệ ôn thi">
       <button type="button" class="nav-tab active" data-tab="dashboard">Tổng quan</button>
-      <button type="button" class="nav-tab" data-tab="vocab">Từ vựng (120)</button>
-      <button type="button" class="nav-tab" data-tab="part1">Part I · 3.0đ</button>
-      <button type="button" class="nav-tab" data-tab="part2">Part II · Reading</button>
-      <button type="button" class="nav-tab" data-tab="part3">Part III · Writing</button>
-      <button type="button" class="nav-tab" data-tab="mock">5 Đề Thi Thử</button>
+      <button type="button" class="nav-tab" data-tab="vocab">Từ vựng</button>
+      <button type="button" class="nav-tab" data-tab="part1">Part I · 3đ</button>
+      <button type="button" class="nav-tab" data-tab="part2">Part II · Đọc</button>
+      <button type="button" class="nav-tab" data-tab="part3">Part III · Viết</button>
+      <button type="button" class="nav-tab" data-tab="mock">5 Đề Thi</button>
     </nav>
 
     <div class="topbar-right">
       <div id="global-progress-pill" class="progress-pill" title="Tiến độ tổng thể">
         <span id="progress-pill-text">0% sẵn sàng</span>
       </div>
+
+      <button type="button" id="btn-chill-toggle" class="pill-btn" title="Chế độ Chia Đôi Màn Hình Gọn (vừa học vừa đọc truyện thoải mái)">
+        🧋 Gọn
+      </button>
 
       <button type="button" id="btn-layout-cycle" class="pill-btn" title="Đổi bố cục màn hình: Nhỏ / Vừa / Lớn / Toàn màn">
         ⬌ Vừa
@@ -118,8 +122,9 @@
   </header>
 
   <!-- Subtle Quick-Translate Tip -->
-  <div class="trans-tip-bar">
-    💡 <strong>Mẹo học nhanh:</strong> Bôi đen bất kỳ từ, câu hoặc đoạn tiếng Anh nào để tự động hiện bản dịch tiếng Việt &amp; phát âm 🔊
+  <div class="trans-tip-bar" id="trans-tip-bar">
+    <span>💡 <strong>Mẹo học nhanh:</strong> Bôi đen bất kỳ từ, câu hoặc đoạn tiếng Anh nào để tự động hiện bản dịch tiếng Việt &amp; phát âm 🔊</span>
+    <button type="button" class="vi-mini-btn" id="btn-close-tip" title="Ẩn thanh mẹo">×</button>
   </div>
 
   <!-- Main Workspace -->
@@ -130,10 +135,10 @@
   <!-- Toast notification -->
   <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
-  <script src="data/takd-data.js?v=20261205f"></script>
-  <script src="part1-engine.js?v=20261205f"></script>
-  <script src="part2-engine.js?v=20261205f"></script>
-  <script src="app.js?v=20261205f"></script>
-  <script src="translate-helper.js?v=20261205f"></script>
+  <script src="data/takd-data.js?v=20261205g"></script>
+  <script src="part1-engine.js?v=20261205g"></script>
+  <script src="part2-engine.js?v=20261205g"></script>
+  <script src="app.js?v=20261205g"></script>
+  <script src="translate-helper.js?v=20261205g"></script>
 </body>
 </html>

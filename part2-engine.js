@@ -8,6 +8,7 @@
       sub: "practice", // practice | exam | tf | plc
       unitIdx: 0,
       showBilingual: false,
+      pinPassage: false,
       activeEvidence: null, // { unitId, qNum, sentence }
       userAns: {},
       tfPick: {},
@@ -173,6 +174,9 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
           <h2 style="margin:0;font-size:1.15rem;">${esc(unit.title)}</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm ${p2.pinPassage ? "btn-primary" : ""}" id="p2-pin-passage">
+              ${p2.pinPassage ? "📌 Đang ghim bài đọc" : "📌 Ghim bài đọc"}
+            </button>
             <button type="button" class="btn btn-sm ${p2.showBilingual ? "btn-primary" : ""}" id="p2-toggle-bilingual">
               ${p2.showBilingual ? "🇻🇳 Ẩn dịch tiếng Việt" : "🇻🇳 Dịch song ngữ bài đọc"}
             </button>
@@ -188,7 +192,7 @@
             : ""
         }
 
-        <div class="passage-box" id="p2-passage-box">${renderPassageWithHighlight(unit)}</div>
+        <div class="passage-box ${p2.pinPassage ? "pinned" : ""}" id="p2-passage-box">${renderPassageWithHighlight(unit)}</div>
 
         ${
           p2.showBilingual && unit.passageVi
@@ -466,6 +470,11 @@
         p2.sub = "practice";
         p2.unitIdx = Number(t.dataset.p2Unit);
         p2.activeEvidence = null;
+        reRender();
+        return true;
+      }
+      if (t.id === "p2-pin-passage") {
+        p2.pinPassage = !p2.pinPassage;
         reRender();
         return true;
       }
