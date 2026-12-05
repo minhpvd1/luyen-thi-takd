@@ -230,7 +230,7 @@
 
                 <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                   <button type="button" class="btn btn-sm ${hinted ? "btn-primary" : ""}" data-p2-hint="${qKey}">${hinted ? "Ẩn gợi ý" : "🔍 Gợi ý & Bôi vàng trong bài"}</button>
-                  <button type="button" class="btn btn-sm" data-p2-grade="${qKey}">⚡ Chấm câu này (0.5đ)</button>
+                  <button type="button" class="btn btn-sm ${g ? "btn-primary" : ""}" data-p2-grade="${qKey}">${g ? "Ẩn chấm điểm" : "⚡ Chấm câu này (0.5đ)"}</button>
                   <button type="button" class="btn btn-sm ${revealed ? "btn-done" : ""}" data-p2-rev="${qKey}">${revealed ? "Ẩn đáp án" : "✅ Đáp án Cắt-Dán (Max điểm)"}</button>
                   <button type="button" class="btn btn-sm ${explained ? "btn-primary" : ""}" data-p2-exp="${qKey}">${explained ? "Ẩn giải thích" : "💡 Giải thích dễ hiểu"}</button>
                 </div>
@@ -522,6 +522,11 @@
       }
       if (t.matches("[data-p2-grade]")) {
         const k = t.dataset.p2Grade;
+        if (p2.graded[k]) {
+          delete p2.graded[k];
+          reRender();
+          return true;
+        }
         const unit = D.part2.readingUnits[p2.unitIdx];
         const qNum = Number(k.split("-q")[1]);
         const qObj = unit?.questions.find((q) => q.num === qNum);
