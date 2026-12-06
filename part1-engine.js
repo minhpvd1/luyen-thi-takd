@@ -967,12 +967,12 @@
                   const rowTools = showFeedback
                     ? `<div class="mu-row-tools">
                         <button type="button" class="mu-mini-btn ${isAnalyzed ? "active" : ""}" data-p1-mu-analyze="${it.num}">🔍 Phân tích</button>
-                        ${it.vocabId ? `<button type="button" class="mu-mini-btn ${isFlagged ? "flagged" : ""}" data-p1-mu-flag="${esc(it.vocabId)}">${isFlagged ? "📌 Đã ghim ôn" : "📌 Cần ôn"}</button>` : ""}
+                        ${it.vocabId ? `<button type="button" class="mu-mini-btn ${isFlagged ? "flagged" : ""}" data-p1-mu-flag="${esc(it.vocabId)}" title="Đánh dấu cần ôn lại">${isFlagged ? "📌 Đã ghim" : "📌 Ôn"}</button>` : ""}
                       </div>`
                     : "";
                   return `
                     <tr>
-                      <td><strong>${it.num}. ${esc(it.term)}</strong></td>
+                      <td><strong>${it.num}. ${esc(it.term)}</strong>${rowTools}</td>
                       <td>
                         <select class="select" data-p1-mu-q="${it.num}" ${p1.muChecked ? "disabled" : ""}>
                           <option value="">--</option>
@@ -980,7 +980,6 @@
                         </select>
                         ${ok ? '<span class="badge badge-done" style="margin-top:4px;">✓ Đúng</span>' : ""}
                         ${bad ? `<span class="badge badge-error" style="margin-top:4px;">Sai · Đáp án: ${it.answer}</span>` : ""}
-                        ${rowTools}
                       </td>
                       <td><strong>${def.letter}.</strong> ${renderDefWithAnchor(def.text, defOwner?.keyword)}</td>
                     </tr>

@@ -1135,17 +1135,19 @@ html[data-density="chill"] .sub-tabs {
 }
 .mu-row-tools {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
   gap: 4px;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 .mu-mini-btn {
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--ink-secondary);
   border-radius: 6px;
-  padding: 2px 7px;
-  font-size: 0.74rem;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+  line-height: 1.4;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
