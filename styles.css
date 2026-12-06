@@ -1133,3 +1133,38 @@ html[data-density="chill"] .sub-tabs {
   line-height: 1.55;
   padding: 9px 12px;
 }
+.mu-row-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.mu-mini-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink-secondary);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mu-mini-btn:hover { color: var(--ink-heading); background: var(--bg-subtle); }
+.mu-mini-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink-heading);
+}
+.mu-mini-btn.flagged {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--ink-heading);
+}
+.mu-analysis-row td {
+  background: var(--bg-elevated);
+  border-left: 3px solid var(--accent);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  padding: 10px 12px;
+}

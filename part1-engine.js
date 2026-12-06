@@ -36,6 +36,7 @@
       muChecked: false,
       muInstant: false,
       muGraded: {},
+      muAnalyzed: {},
       arenaPairs: [],
       arenaTerms: [],
       arenaDefs: [],
@@ -288,9 +289,10 @@
     function recordMuMastery(vocabId, isCorrect) {
       if (!vocabId) return;
       const m = ensureMuMastery();
-      const cur = m[vocabId] || { streak: 0, wrongs: 0, lastWrongAt: 0 };
+      const cur = m[vocabId] || { streak: 0, wrongs: 0, lastWrongAt: 0, flagged: false };
       if (isCorrect) {
         cur.streak = Math.min(2, (cur.streak || 0) + 1);
+        if (cur.streak >= 2) cur.flagged = false;
       } else {
         cur.streak = 0;
         cur.wrongs = (cur.wrongs || 0) + 1;
@@ -298,6 +300,33 @@
       }
       m[vocabId] = cur;
       saveState();
+    }
+
+    function toggleMuFlag(vocabId) {
+      if (!vocabId) return false;
+      const m = ensureMuMastery();
+      const cur = m[vocabId] || { streak: 0, wrongs: 0, lastWrongAt: 0, flagged: false };
+      const next = !cur.flagged;
+      cur.flagged = next;
+      if (next) {
+        cur.streak = 0;
+        cur.wrongs = Math.max(1, cur.wrongs || 0);
+        cur.lastWrongAt = Date.now();
+      }
+      m[vocabId] = cur;
+      saveState();
+      return next;
+    }
+
+    function findConfusablePair(term) {
+      if (!term) return null;
+      const clean = String(term).toLowerCase().replace(/\([^)]*\)/g, "").trim();
+      const stems = [clean, clean.replace(/s$/, "")].filter((s) => s.length >= 4);
+      for (const cp of D.confusablePairs || []) {
+        const pairLow = (cp.pair || "").toLowerCase();
+        if (stems.some((st) => pairLow.includes(st))) return cp;
+      }
+      return null;
     }
 
     function getMuFunnelStats() {
@@ -309,7 +338,9 @@
       let green = 0;
       for (const v of allPool) {
         const st = m[v.id];
-        if (!st || (st.streak === 0 && st.wrongs === 0)) {
+        if (st && st.flagged) {
+          redList.push(v);
+        } else if (!st || (st.streak === 0 && st.wrongs === 0)) {
           unseenList.push(v);
         } else if (st.streak >= 2) {
           green++;
@@ -339,8 +370,8 @@
       "only", "also", "very", "most", "many", "about", "over", "between",
     ]);
 
-    function renderDefWithAnchor(defText, keyword) {
-      if (!p1.muAnchor || !keyword) return esc(defText);
+    function renderDefWithAnchor(defText, keyword, forceOn = false) {
+      if ((!p1.muAnchor && !forceOn) || !keyword) return esc(defText);
       const rawPhrases = String(keyword)
         .split(/[/+,;()]+/)
         .map((s) => s.trim())
@@ -451,6 +482,7 @@
       p1.muAns = {};
       p1.muChecked = false;
       p1.muGraded = {};
+      p1.muAnalyzed = {};
     }
 
     function getActiveMatchupData() {
@@ -477,6 +509,7 @@
       p1.muAns = {};
       p1.muChecked = false;
       p1.muGraded = {};
+      p1.muAnalyzed = {};
     }
 
     function startArena() {
@@ -866,12 +899,35 @@
                   const showFeedback = p1.muChecked || (p1.muInstant && val !== "");
                   const ok = showFeedback && val === it.answer;
                   const bad = showFeedback && val !== it.answer;
+                  const mMap = ensureMuMastery();
+                  const isFlagged = !!(it.vocabId && mMap[it.vocabId] && mMap[it.vocabId].flagged);
+                  const isAnalyzed = !!p1.muAnalyzed[it.num];
+                  const correctDef = data.definitions.find((d) => d.letter === it.answer);
+                  const cp = isAnalyzed ? findConfusablePair(it.term) : null;
                   const confused = bad && val ? data.items.find((x) => x.answer === val) : null;
                   const contrastRow = bad
                     ? `<tr class="mu-contrast-row"><td colspan="3">
                         <div><strong>✓ Đáp án đúng (${it.answer}):</strong> ${esc(it.term)}${it.vi ? ` <em>(${esc(it.vi)})</em>` : ""}${it.keyword ? ` · Neo: <mark class="mu-anchor">${esc(it.keyword)}</mark>` : ""}</div>
                         ${confused ? `<div style="margin-top:4px;"><strong>✕ Anh chọn nhầm (${val}):</strong> ${esc(confused.term)}${confused.vi ? ` <em>(${esc(confused.vi)})</em>` : ""}${confused.keyword ? ` · Neo: <mark class="mu-anchor">${esc(confused.keyword)}</mark>` : ""}</div>` : ""}
                       </td></tr>`
+                    : "";
+                  const analysisRow = showFeedback && isAnalyzed && correctDef
+                    ? `<tr class="mu-analysis-row"><td colspan="3">
+                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                          <strong>🔍 Phân tích: ${esc(it.term)}</strong>
+                          ${it.vi ? `<span>— <em>${esc(it.vi)}</em></span>` : ""}
+                          <button type="button" class="mu-mini-btn" data-speak="${esc(it.term)}">🔊 Nghe</button>
+                        </div>
+                        <div style="margin-top:4px;"><strong>Mẹo chốt 2 giây:</strong> Gặp từ khóa neo ${it.keyword ? `<mark class="mu-anchor">${esc(it.keyword)}</mark>` : "<em>trong định nghĩa</em>"} → chốt ngay <strong>${esc(it.term)}</strong>.</div>
+                        <div style="margin-top:4px;"><strong>Định nghĩa chuẩn (${it.answer}):</strong> ${renderDefWithAnchor(correctDef.text, it.keyword, true)}</div>
+                        ${cp ? `<div style="margin-top:4px;">⚠️ <strong>Cặp dễ nhầm (${esc(cp.pair)}):</strong> ${esc(cp.leftHint)} ⇄ ${esc(cp.rightHint)}</div>` : ""}
+                      </td></tr>`
+                    : "";
+                  const rowTools = showFeedback
+                    ? `<div class="mu-row-tools">
+                        <button type="button" class="mu-mini-btn ${isAnalyzed ? "active" : ""}" data-p1-mu-analyze="${it.num}">🔍 Phân tích</button>
+                        ${it.vocabId ? `<button type="button" class="mu-mini-btn ${isFlagged ? "flagged" : ""}" data-p1-mu-flag="${esc(it.vocabId)}">${isFlagged ? "📌 Đã ghim ôn" : "📌 Cần ôn"}</button>` : ""}
+                      </div>`
                     : "";
                   return `
                     <tr>
@@ -883,10 +939,12 @@
                         </select>
                         ${ok ? '<span class="badge badge-done" style="margin-top:4px;">✓ Đúng</span>' : ""}
                         ${bad ? `<span class="badge badge-error" style="margin-top:4px;">Sai · Đáp án: ${it.answer}</span>` : ""}
+                        ${rowTools}
                       </td>
                       <td><strong>${def.letter}.</strong> ${renderDefWithAnchor(def.text, defOwner?.keyword)}</td>
                     </tr>
                     ${contrastRow}
+                    ${analysisRow}
                   `;
                 })
                 .join("")}
@@ -895,6 +953,7 @@
         </div>
         <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <button type="button" class="btn btn-primary" id="p1-mu-check" ${p1.muChecked ? "disabled" : ""}>Chấm điểm</button>
+          ${p1.muChecked ? `<button type="button" class="btn" id="p1-mu-analyze-all">${data.items.every((it) => p1.muAnalyzed[it.num]) ? "Ẩn phân tích" : "🔍 Phân tích tất cả"}</button>` : ""}
           ${p1.muMode === "smart" ? `<button type="button" class="btn ${(p1.muChecked || allAnswered) ? "btn-primary" : ""}" id="p1-mu-smart-next">▶ Dập tiếp 5 câu tiếp theo →</button>` : `<button type="button" class="btn" id="p1-mu-reset">🔀 Làm lại (Xáo trộn)</button>`}
           ${p1.muChecked ? `<span class="badge badge-done">Đúng ${okCount} / ${data.items.length}</span>` : ""}
         </div>
@@ -1334,6 +1393,28 @@
         p1.muAns = {};
         p1.muChecked = false;
         p1.muGraded = {};
+        p1.muAnalyzed = {};
+        reRender();
+        return true;
+      }
+      if (t.matches("[data-p1-mu-analyze]")) {
+        const qNum = Number(t.dataset.p1MuAnalyze);
+        p1.muAnalyzed[qNum] = !p1.muAnalyzed[qNum];
+        reRender();
+        return true;
+      }
+      if (t.matches("[data-p1-mu-flag]")) {
+        const vid = t.dataset.p1MuFlag;
+        const flagged = toggleMuFlag(vid);
+        showToast(flagged ? "📌 Đã ghim vào danh sách Cần dập!" : "Đã bỏ ghim ôn.");
+        reRender();
+        return true;
+      }
+      if (t.id === "p1-mu-analyze-all") {
+        const data = getActiveMatchupData();
+        const allOn = data.items.every((it) => p1.muAnalyzed[it.num]);
+        p1.muAnalyzed = {};
+        if (!allOn) data.items.forEach((it) => { p1.muAnalyzed[it.num] = true; });
         reRender();
         return true;
       }
@@ -1405,6 +1486,7 @@
         p1.muAns = {};
         p1.muChecked = false;
         p1.muGraded = {};
+        p1.muAnalyzed = {};
         reRender();
         return true;
       }
