@@ -32,10 +32,7 @@
       muSmartFilter: "all", // all | wrong | flagged
       muLastSmartIds: [],
       muAnchor: false,
-      muHellMode: true,
       muPreviewOpen: false,
-      muUsedPreview: false,
-      muRepaired: {},
       muAns: {},
       muChecked: false,
       muInstant: false,
@@ -290,13 +287,12 @@
       return s.muMastery;
     }
 
-    function recordMuMastery(vocabId, isCorrect, usedCrutch = false) {
+    function recordMuMastery(vocabId, isCorrect) {
       if (!vocabId) return;
       const m = ensureMuMastery();
       const cur = m[vocabId] || { streak: 0, wrongs: 0, lastWrongAt: 0, flagged: false };
       if (isCorrect) {
-        const maxStreak = p1.muHellMode && usedCrutch ? 1 : 2;
-        cur.streak = Math.min(maxStreak, (cur.streak || 0) + 1);
+        cur.streak = Math.min(2, (cur.streak || 0) + 1);
         if (cur.streak >= 2) cur.flagged = false;
       } else {
         cur.streak = 0;
@@ -313,8 +309,6 @@
       p1.muGraded = {};
       p1.muAnalyzed = {};
       p1.muPreviewOpen = false;
-      p1.muUsedPreview = false;
-      p1.muRepaired = {};
     }
 
     function toggleMuFlag(vocabId) {
@@ -824,8 +818,7 @@
           ${
             p1.muMode !== "arena"
               ? `<button type="button" class="btn btn-sm ${p1.muAnchor ? "btn-primary" : ""}" id="p1-mu-anchor-toggle" title="Bôi vàng 1–2 từ khóa neo trong định nghĩa để quét nhanh">🔦 Soi từ khóa neo: ${p1.muAnchor ? "Đang Bật" : "Tắt"}</button>
-                 <button type="button" class="btn btn-sm ${p1.muInstant ? "btn-done" : ""}" id="p1-mu-instant-toggle" title="Bật để chọn xong 1 câu biết đúng/sai ngay">⚡ Chấm ngay từng câu: ${p1.muInstant ? "Đang Bật" : "Tắt"}</button>
-                 ${p1.muMode === "smart" ? `<button type="button" class="btn btn-sm ${p1.muHellMode ? "btn-primary" : ""}" id="p1-mu-hell-toggle" title="Bật: phải sửa đúng câu sai mới qua nhịp & không khóa Xanh khi đang dùng gợi ý">🔥 Địa Ngục: ${p1.muHellMode ? "Bật" : "Tắt"}</button>` : ""}`
+                 <button type="button" class="btn btn-sm ${p1.muInstant ? "btn-done" : ""}" id="p1-mu-instant-toggle" title="Bật để chọn xong 1 câu biết đúng/sai ngay">⚡ Chấm ngay từng câu: ${p1.muInstant ? "Đang Bật" : "Tắt"}</button>`
               : ""
           }
         </div>
@@ -892,7 +885,7 @@
                 ${fs.green === fs.total ? '<span class="badge badge-done" style="margin-left:6px;">🎉 Đã chắc 100%!</span>' : ""}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                <button type="button" class="btn btn-sm ${p1.muPreviewOpen ? "btn-primary" : ""}" id="p1-mu-preview-toggle">👀 Ngó nhanh 5 từ (10s)</button>
+                <button type="button" class="btn btn-sm ${p1.muPreviewOpen ? "btn-primary" : ""}" id="p1-mu-preview-toggle">👀 Ngó</button>
                 ${fs.wrongCount > 0 ? `<button type="button" class="btn btn-sm ${p1.muSmartFilter === "wrong" ? "btn-primary" : ""}" id="p1-mu-wrong-only">⚔️ Chỉ dập sai (${fs.wrongCount})</button>` : ""}
                 ${fs.flaggedCount > 0 ? `<button type="button" class="btn btn-sm ${p1.muSmartFilter === "flagged" ? "btn-primary" : ""}" id="p1-mu-flag-only">📌 Chỉ dập ôn (${fs.flaggedCount})</button>` : ""}
                 <button type="button" class="btn btn-sm" id="p1-mu-reset-funnel" title="Đặt lại tiến độ phễu">↺ Reset phễu</button>
@@ -911,16 +904,11 @@
               <span class="badge">Chưa học: ${fs.unseen}</span>
             </div>
             ${
-              p1.muHellMode && (p1.muAnchor || p1.muUsedPreview)
-                ? `<div class="mu-crutch-note">⚡ Đang dùng gợi ý (Soi neo / Ngó nhanh) → câu đúng lên tối đa Vàng (1/2). Tắt gợi ý để khóa Xanh 100%!</div>`
-                : ""
-            }
-            ${
               p1.muPreviewOpen
                 ? `<div class="mu-preview-card">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                      <strong>👀 Ngó nhanh 5 từ trước khi nối (10 giây):</strong>
-                      <button type="button" class="btn btn-sm btn-primary" id="p1-mu-preview-close">✓ Đã nhớ sơ — Ẩn đi &amp; Nối ngay!</button>
+                      <strong>👀 Ngó 5 từ:</strong>
+                      <button type="button" class="btn btn-sm btn-primary" id="p1-mu-preview-close">✓ Ẩn đi &amp; Nối ngay!</button>
                     </div>
                     ${data.items.map((it) => `<div><strong>${it.num}. ${esc(it.term)}</strong>${it.vi ? ` — <em>${esc(it.vi)}</em>` : ""}${it.keyword ? ` · Neo: <mark class="mu-anchor">${esc(it.keyword)}</mark>` : ""}</div>`).join("")}
                   </div>`
@@ -936,10 +924,6 @@
       } else {
         modeHeader = `<div style="margin-bottom:12px;"><button type="button" class="btn btn-sm btn-primary" id="p1-mu-regen">↻ Sinh bảng mới (${p1.muGenData.items.length} cặp)</button></div>`;
       }
-
-      const unrepairedCount = p1.muHellMode && p1.muMode === "smart" && p1.muChecked
-        ? data.items.filter((it) => p1.muAns[it.num] !== it.answer && !p1.muRepaired[it.num]).length
-        : 0;
 
       return `
         ${subBar}
@@ -962,22 +946,10 @@
                   const correctDef = data.definitions.find((d) => d.letter === it.answer);
                   const cp = isAnalyzed ? findConfusablePair(it.term) : null;
                   const confused = bad && val ? data.items.find((x) => x.answer === val) : null;
-                  const needRepair = p1.muHellMode && p1.muMode === "smart" && p1.muChecked && bad;
-                  const repaired = !!p1.muRepaired[it.num];
-                  const repairBar = needRepair
-                    ? `<div class="mu-repair-bar">
-                        ${
-                          repaired
-                            ? `<span class="badge badge-done">✅ Đã sửa đúng (${it.answer}) &amp; khóa nhớ!</span>`
-                            : `<span>🔧 <strong>Bấm đúng chữ (${it.answer}) để khóa nhớ:</strong></span> ${letters.map((l) => `<button type="button" class="mu-mini-btn" data-p1-mu-repair="${it.num}" data-letter="${l}">${l}</button>`).join(" ")}`
-                        }
-                      </div>`
-                    : "";
                   const contrastRow = bad
                     ? `<tr class="mu-contrast-row"><td colspan="3">
                         <div><strong>✓ Đáp án đúng (${it.answer}):</strong> ${esc(it.term)}${it.vi ? ` <em>(${esc(it.vi)})</em>` : ""}${it.keyword ? ` · Neo: <mark class="mu-anchor">${esc(it.keyword)}</mark>` : ""}</div>
                         ${confused ? `<div style="margin-top:4px;"><strong>✕ Anh chọn nhầm (${val}):</strong> ${esc(confused.term)}${confused.vi ? ` <em>(${esc(confused.vi)})</em>` : ""}${confused.keyword ? ` · Neo: <mark class="mu-anchor">${esc(confused.keyword)}</mark>` : ""}</div>` : ""}
-                        ${repairBar}
                       </td></tr>`
                     : "";
                   const analysisRow = showFeedback && isAnalyzed && correctDef
@@ -1025,7 +997,7 @@
           ${p1.muChecked ? `<button type="button" class="btn" id="p1-mu-analyze-all">${data.items.every((it) => p1.muAnalyzed[it.num]) ? "Ẩn phân tích" : "🔍 Phân tích tất cả"}</button>` : ""}
           ${
             p1.muMode === "smart"
-              ? `<button type="button" class="btn ${(p1.muChecked || allAnswered) && unrepairedCount === 0 ? "btn-primary" : ""}" id="p1-mu-smart-next" ${unrepairedCount > 0 ? "disabled" : ""}>${unrepairedCount > 0 ? `🔒 Sửa ${unrepairedCount} câu sai để qua nhịp` : "▶ Dập tiếp 5 câu tiếp theo →"}</button>`
+              ? `<button type="button" class="btn ${(p1.muChecked || allAnswered) ? "btn-primary" : ""}" id="p1-mu-smart-next">▶ Dập tiếp 5 câu tiếp theo →</button>`
               : `<button type="button" class="btn" id="p1-mu-reset">🔀 Làm lại (Xáo trộn)</button>`
           }
           ${p1.muChecked ? `<span class="badge badge-done">Đúng ${okCount} / ${data.items.length}</span>` : ""}
@@ -1467,35 +1439,14 @@
         reRender();
         return true;
       }
-      if (t.id === "p1-mu-hell-toggle") {
-        p1.muHellMode = !p1.muHellMode;
-        showToast(p1.muHellMode ? "🔥 Đã bật Chế độ Địa Ngục (Anti-Lười)!" : "Đã tắt Chế độ Địa Ngục.");
-        reRender();
-        return true;
-      }
       if (t.id === "p1-mu-preview-toggle") {
         p1.muPreviewOpen = !p1.muPreviewOpen;
-        if (p1.muPreviewOpen) p1.muUsedPreview = true;
         reRender();
         return true;
       }
       if (t.id === "p1-mu-preview-close") {
         p1.muPreviewOpen = false;
         reRender();
-        return true;
-      }
-      if (t.matches("[data-p1-mu-repair]")) {
-        const qNum = Number(t.dataset.p1MuRepair);
-        const letter = t.dataset.letter;
-        const data = getActiveMatchupData();
-        const it = data.items.find((x) => x.num === qNum);
-        if (it && letter === it.answer) {
-          p1.muRepaired[qNum] = true;
-          showToast("✓ Đã sửa đúng & khóa nhớ!");
-          reRender();
-        } else {
-          showToast("Chưa đúng — xem lại chữ đáp án ngay phía trên!");
-        }
         return true;
       }
       if (t.matches("[data-p1-mu-analyze]")) {
@@ -1565,14 +1516,13 @@
         p1.muChecked = true;
         p1.muPreviewOpen = false;
         const data = getActiveMatchupData();
-        const usedCrutch = p1.muAnchor || p1.muUsedPreview;
         data.items.forEach((it) => {
           const ok = p1.muAns[it.num] === it.answer;
           if (p1.muGraded[it.num]) return;
           p1.muGraded[it.num] = true;
           if (it.vocabId) {
             recordTermResult(it.vocabId, ok);
-            recordMuMastery(it.vocabId, ok, usedCrutch);
+            recordMuMastery(it.vocabId, ok);
           } else {
             recordGenericStat(ok);
           }
@@ -1892,10 +1842,9 @@
           if (it && !p1.muGraded[qNum]) {
             p1.muGraded[qNum] = true;
             const ok = t.value === it.answer;
-            const usedCrutch = p1.muAnchor || p1.muUsedPreview;
             if (it.vocabId) {
               recordTermResult(it.vocabId, ok);
-              recordMuMastery(it.vocabId, ok, usedCrutch);
+              recordMuMastery(it.vocabId, ok);
             } else {
               recordGenericStat(ok);
             }

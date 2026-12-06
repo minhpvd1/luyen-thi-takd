@@ -1177,18 +1177,3 @@ html[data-density="chill"] .sub-tabs {
   font-size: 0.88rem;
   line-height: 1.65;
 }
-.mu-crutch-note {
-  margin-top: 8px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--warn);
-}
-.mu-repair-bar {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--border);
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
