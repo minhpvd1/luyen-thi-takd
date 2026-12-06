@@ -29,7 +29,7 @@
       muOrigShuffled: {},
       muGenData: null,
       muSmartData: null,
-      muSmartWrongOnly: false,
+      muSmartFilter: "all", // all | wrong | flagged
       muLastSmartIds: [],
       muAnchor: false,
       muAns: {},
@@ -305,13 +305,12 @@
     function toggleMuFlag(vocabId) {
       if (!vocabId) return false;
       const m = ensureMuMastery();
-      const cur = m[vocabId] || { streak: 0, wrongs: 0, lastWrongAt: 0, flagged: false };
+      const cur = m[vocabId] || { streak: 0, wrongs: 0, lastWrongAt: 0, lastFlaggedAt: 0, flagged: false };
       const next = !cur.flagged;
       cur.flagged = next;
       if (next) {
         cur.streak = 0;
-        cur.wrongs = Math.max(1, cur.wrongs || 0);
-        cur.lastWrongAt = Date.now();
+        cur.lastFlaggedAt = Date.now();
       }
       m[vocabId] = cur;
       saveState();
@@ -333,12 +332,19 @@
       const m = ensureMuMastery();
       const allPool = D.vocab.filter((v) => v.keyword !== "collocation");
       const redList = [];
+      const wrongList = [];
+      const flaggedList = [];
       const yellowList = [];
       const unseenList = [];
       let green = 0;
       for (const v of allPool) {
         const st = m[v.id];
-        if (st && st.flagged) {
+        const isFlagged = !!(st && st.flagged);
+        const isWrong = !!(st && st.wrongs > 0 && st.streak === 0);
+        if (isFlagged) flaggedList.push(v);
+        if (isWrong) wrongList.push(v);
+
+        if (isFlagged || isWrong) {
           redList.push(v);
         } else if (!st || (st.streak === 0 && st.wrongs === 0)) {
           unseenList.push(v);
@@ -347,7 +353,7 @@
         } else if (st.streak === 1) {
           yellowList.push(v);
         } else {
-          redList.push(v);
+          unseenList.push(v);
         }
       }
       return {
@@ -355,8 +361,12 @@
         green,
         yellow: yellowList.length,
         red: redList.length,
+        wrongCount: wrongList.length,
+        flaggedCount: flaggedList.length,
         unseen: unseenList.length,
         redList,
+        wrongList,
+        flaggedList,
         yellowList,
         unseenList,
         allPool,
@@ -435,10 +445,17 @@
         picked.push(v);
       }
 
-      if (p1.muSmartWrongOnly && stats.redList.length > 0) {
-        for (const v of shuffle(stats.redList)) pushItem(v);
+      if (p1.muSmartFilter === "wrong" && stats.wrongList.length > 0) {
+        for (const v of shuffle(stats.wrongList)) pushItem(v);
+      } else if (p1.muSmartFilter === "flagged" && stats.flaggedList.length > 0) {
+        for (const v of shuffle(stats.flaggedList)) pushItem(v);
       } else {
-        const sortedRed = shuffle(stats.redList).sort((a, b) => (m[b.id]?.lastWrongAt || 0) - (m[a.id]?.lastWrongAt || 0));
+        p1.muSmartFilter = "all";
+        const sortedRed = shuffle(stats.redList).sort((a, b) => {
+          const ta = Math.max(m[a.id]?.lastWrongAt || 0, m[a.id]?.lastFlaggedAt || 0);
+          const tb = Math.max(m[b.id]?.lastWrongAt || 0, m[b.id]?.lastFlaggedAt || 0);
+          return tb - ta;
+        });
         for (const v of sortedRed) pushItem(v);
 
         const lastSet = new Set(p1.muLastSmartIds || []);
@@ -464,8 +481,15 @@
       const map = {};
       defs.forEach((d, i) => (map[d.id] = letters[i]));
 
+      const smartTitle =
+        p1.muSmartFilter === "wrong"
+          ? "Nhịp chỉ dập câu sai"
+          : p1.muSmartFilter === "flagged"
+            ? "Nhịp chỉ dập câu cần ôn"
+            : "Nhịp 5 câu thông minh";
+
       p1.muSmartData = {
-        title: p1.muSmartWrongOnly && stats.redList.length > 0 ? "Nhịp dập câu sai" : "Nhịp 5 câu thông minh",
+        title: smartTitle,
         items: picked.map((t, i) => ({
           num: i + 1,
           term: t.term,
@@ -858,7 +882,8 @@
                 ${fs.green === fs.total ? '<span class="badge badge-done" style="margin-left:6px;">🎉 Đã chắc 100%!</span>' : ""}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                ${fs.red > 0 ? `<button type="button" class="btn btn-sm ${p1.muSmartWrongOnly ? "btn-primary" : ""}" id="p1-mu-wrong-only">⚔️ Chỉ dập câu sai (${fs.red})</button>` : ""}
+                ${fs.wrongCount > 0 ? `<button type="button" class="btn btn-sm ${p1.muSmartFilter === "wrong" ? "btn-primary" : ""}" id="p1-mu-wrong-only">⚔️ Chỉ dập sai (${fs.wrongCount})</button>` : ""}
+                ${fs.flaggedCount > 0 ? `<button type="button" class="btn btn-sm ${p1.muSmartFilter === "flagged" ? "btn-primary" : ""}" id="p1-mu-flag-only">📌 Chỉ dập ôn (${fs.flaggedCount})</button>` : ""}
                 <button type="button" class="btn btn-sm" id="p1-mu-reset-funnel" title="Đặt lại tiến độ phễu">↺ Reset phễu</button>
               </div>
             </div>
@@ -870,7 +895,8 @@
             <div class="mu-funnel-badges">
               <span class="badge badge-done">✓ Chắc 100%: ${fs.green}/${fs.total}</span>
               <span class="badge badge-warn">◐ Đang nhớ (1/2): ${fs.yellow}</span>
-              <span class="badge badge-error">✕ Cần dập: ${fs.red}</span>
+              <span class="badge badge-error">✕ Sai: ${fs.wrongCount}</span>
+              <span class="badge">📌 Cần ôn: ${fs.flaggedCount}</span>
               <span class="badge">Chưa học: ${fs.unseen}</span>
             </div>
           </div>
@@ -1429,7 +1455,13 @@
         return true;
       }
       if (t.id === "p1-mu-wrong-only") {
-        p1.muSmartWrongOnly = !p1.muSmartWrongOnly;
+        p1.muSmartFilter = p1.muSmartFilter === "wrong" ? "all" : "wrong";
+        generateSmartMatchup();
+        reRender();
+        return true;
+      }
+      if (t.id === "p1-mu-flag-only") {
+        p1.muSmartFilter = p1.muSmartFilter === "flagged" ? "all" : "flagged";
         generateSmartMatchup();
         reRender();
         return true;
@@ -1438,7 +1470,7 @@
         if (confirm("Đặt lại toàn bộ tiến độ phễu 115 câu?")) {
           getState().muMastery = {};
           saveState();
-          p1.muSmartWrongOnly = false;
+          p1.muSmartFilter = "all";
           generateSmartMatchup();
           reRender();
         }
