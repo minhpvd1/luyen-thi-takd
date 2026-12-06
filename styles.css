@@ -1168,3 +1168,51 @@ html[data-density="chill"] .sub-tabs {
   line-height: 1.6;
   padding: 10px 12px;
 }
+.mu-term-cell, .mu-def-cell {
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+.mu-term-cell:hover, .mu-def-cell:hover {
+  background: var(--bg-subtle);
+}
+.mu-active-term {
+  background: var(--accent-soft) !important;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.mu-def-used {
+  opacity: 0.58;
+}
+.mu-used-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+}
+.mu-preview-card {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  font-size: 0.88rem;
+  line-height: 1.65;
+}
+.mu-crutch-note {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--warn);
+}
+.mu-repair-bar {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
