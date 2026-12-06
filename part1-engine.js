@@ -569,7 +569,7 @@
     function renderMatchupMode() {
       const subBar = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center;">
-          <button type="button" class="btn btn-sm ${p1.muMode === "orig" ? "btn-primary" : ""}" data-p1-mumode="orig">3 Bảng gốc (30 câu)</button>
+          <button type="button" class="btn btn-sm ${p1.muMode === "orig" ? "btn-primary" : ""}" data-p1-mumode="orig">${D.part1.matchupSets.length} Bảng Full (${D.part1.matchupSets.reduce((a, s) => a + s.items.length, 0)} câu)</button>
           <button type="button" class="btn btn-sm ${p1.muMode === "gen" ? "btn-primary" : ""}" data-p1-mumode="gen">Sinh bảng ngẫu nhiên (∞)</button>
           <button type="button" class="btn btn-sm ${p1.muMode === "arena" ? "btn-primary" : ""}" data-p1-mumode="arena">⚡ Đấu Nối Thẻ Tương Tác</button>
           ${
@@ -629,7 +629,8 @@
         ${subBar}
         ${
           p1.muMode === "orig"
-            ? `<div style="display:flex;gap:8px;margin-bottom:12px;">${D.part1.matchupSets.map((s, i) => `<button type="button" class="btn btn-sm ${p1.muOrigIdx === i ? "btn-primary" : ""}" data-p1-muorig="${i}">Bảng ${i + 1} (${s.items.length})</button>`).join("")}</div>`
+            ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${D.part1.matchupSets.map((s, i) => `<button type="button" class="btn btn-sm ${p1.muOrigIdx === i ? "btn-primary" : ""}" data-p1-muorig="${i}">${esc(s.shortLabel || `Bảng ${i + 1} (${s.items.length})`)}</button>`).join("")}</div>
+               <div style="font-weight:600;margin-bottom:10px;color:var(--text-muted);">${esc(data.title || "")}</div>`
             : `<div style="margin-bottom:12px;"><button type="button" class="btn btn-sm btn-primary" id="p1-mu-regen">↻ Sinh bảng mới (${p1.muGenData.items.length} cặp)</button></div>`
         }
         <div class="table-wrap">

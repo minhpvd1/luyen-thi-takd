@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import random
 import re
 from pathlib import Path
 
@@ -846,6 +847,83 @@ def enrich_reading_questions(reading_units: list[dict], vocab: list[dict]) -> No
             q["rubricKeywords"] = rks
 
 
+def build_full_matchup_sets(vocab: list[dict]) -> list[dict]:
+    """Build 12 full Match-up tables covering 100% of non-collocation vocab (115 terms)."""
+    pool = [v for v in vocab if v.get("keyword") != "collocation"]
+    if len(pool) != 115:
+        raise ValueError(f"Expected 115 non-collocation terms, got {len(pool)}")
+
+    u_core = {
+        u: [v for v in pool if v["unit"] == u and v.get("coreBook")]
+        for u in (12, 11, 13, 5, 1, 4, 7, 8, 9)
+    }
+    u_ext = {
+        u: [v for v in pool if v["unit"] == u and not v.get("coreBook")]
+        for u in (12, 10, 8)
+    }
+
+    specs = [
+        ("mu-1", "B1 · U12 (10)", "Bảng 1 — Unit 12: Marketing (Gốc p.64)", u_core[12]),
+        ("mu-2", "B2 · U11-P1 (8)", "Bảng 2 — Unit 11: Products (Phần 1 · p.61)", u_core[11][:8]),
+        ("mu-3", "B3 · U11-P2 (7)", "Bảng 3 — Unit 11: Products (Phần 2 · p.61)", u_core[11][8:]),
+        ("mu-4", "B4 · U13 (12)", "Bảng 4 — Unit 13: Advertising (Gốc p.70)", u_core[13]),
+        ("mu-5", "B5 · U5 (10)", "Bảng 5 — Unit 5: Recruitment (Gốc p.30)", u_core[5]),
+        ("mu-6", "B6 · U1 (8)", "Bảng 6 — Unit 1: Management (Gốc p.13)", u_core[1]),
+        ("mu-7", "B7 · U4 (12)", "Bảng 7 — Unit 4: Managing Across Cultures (Gốc p.28)", u_core[4]),
+        ("mu-8", "B8 · U7 (5)", "Bảng 8 — Unit 7: Sectors of the Economy (Gốc p.45)", u_core[7]),
+        ("mu-9", "B9 · U8 (9)", "Bảng 9 — Unit 8: Production (Gốc p.47)", u_core[8]),
+        ("mu-10", "B10 · U9 (10)", "Bảng 10 — Unit 9: Logistics (Gốc p.51)", u_core[9]),
+        ("mu-11", "B11 · U12+U10 MR (14)", "Bảng 11 — Mở rộng: Unit 12 (pp.65–67) & Unit 10 Quality (p.56)", u_ext[12] + u_ext[10]),
+        ("mu-12", "B12 · U8 MR (10)", "Bảng 12 — Mở rộng: Unit 8 Production (p.50)", u_ext[8]),
+    ]
+
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    sets = []
+    seen_ids = set()
+
+    for idx, (set_id, short_label, title, items_src) in enumerate(specs):
+        if not items_src:
+            raise ValueError(f"Empty matchup set {set_id}")
+        rng = random.Random(20261206 + idx)
+        shuffled_defs = list(items_src)
+        rng.shuffle(shuffled_defs)
+
+        id_to_letter = {}
+        definitions = []
+        for d_idx, v in enumerate(shuffled_defs):
+            letter = letters[d_idx]
+            id_to_letter[v["id"]] = letter
+            definitions.append({"letter": letter, "text": v["definition"]})
+
+        items = []
+        for q_idx, v in enumerate(items_src, start=1):
+            if v["id"] in seen_ids:
+                raise ValueError(f"Duplicate vocabId in matchupSets: {v['id']}")
+            seen_ids.add(v["id"])
+            items.append({
+                "num": q_idx,
+                "term": v["term"],
+                "vocabId": v["id"],
+                "unit": v["unit"],
+                "bookPage": v["bookPage"],
+                "keyword": v["keyword"],
+                "vi": v["vi"],
+                "answer": id_to_letter[v["id"]],
+            })
+
+        sets.append({
+            "id": set_id,
+            "shortLabel": short_label,
+            "title": title,
+            "items": items,
+            "definitions": definitions,
+        })
+
+    if len(seen_ids) != len(pool):
+        raise ValueError(f"Coverage mismatch: {len(seen_ids)} != {len(pool)}")
+    return sets
+
+
 def main() -> None:
     vocab_md = (SRC_DIR / "01_SO_TAY_TU_VUNG_10_UNITS_TAKD.md").read_text(encoding="utf-8")
     part1_md = (SRC_DIR / "02_BAI_TAP_PART_I_MATCH_UP_GAPS_ABCD_TAKD.md").read_text(encoding="utf-8")
@@ -862,6 +940,7 @@ def main() -> None:
     if cuon1_md:
         part1["abcdItems"] = parse_cuon1_abcd(cuon1_md, part1["abcdItems"])
     enrich_vocab(vocab, part1["gapSets"])
+    part1["matchupSets"] = build_full_matchup_sets(vocab)
     part1["trapDuelItems"] = build_trap_duels()
     part2 = parse_part2_reading(part2_md)
     enrich_reading_questions(part2["readingUnits"], vocab)
@@ -909,7 +988,10 @@ def main() -> None:
 
     assert len(confusable_pairs) == 10
     assert len(vocab) >= 100
-    assert mu_total == 30
+    assert len(part1["matchupSets"]) == 12 and mu_total == 115
+    for s in part1["matchupSets"]:
+        valid_letters = {d["letter"] for d in s["definitions"]}
+        assert all(it["answer"] in valid_letters for it in s["items"]), f"Invalid answer in {s['id']}"
     assert gap_total == 20
     assert len(part1["abcdItems"]) >= 24
     assert len(part1["trapDuelItems"]) == 21
