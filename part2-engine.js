@@ -403,7 +403,7 @@
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">Unit 12 · Ma trận 16 ô Product Life Cycle (p. 65)</h3>
+          <h3 style="margin:0;">Ma trận 16 ô Product Life Cycle</h3>
           <button type="button" class="btn btn-sm ${p2.plcQuizMode ? "btn-primary" : ""}" id="p2-plc-toggle">
             ${p2.plcQuizMode ? "Đang ở chế độ Tự kiểm tra" : "Chuyển sang Tự kiểm tra"}
           </button>

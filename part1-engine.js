@@ -427,7 +427,7 @@
               <option value="trap" ${p1.difficulty === "trap" ? "selected" : ""}>Độ khó: Bẫy gắt</option>
             </select>
             <button type="button" class="btn btn-sm ${!p1.includeExtended ? "btn-done" : ""}" id="p1-ext-toggle" title="Bật/tắt từ mở rộng ngoài bảng Match-up chính">
-              ${!p1.includeExtended ? "📖 Chỉ từ cốt lõi sách (9 Units)" : "+ Gồm bài đọc mở rộng (U8 p.50, U10)"}
+              ${!p1.includeExtended ? "📖 Chỉ từ cốt lõi" : "+ Gồm từ mở rộng"}
             </button>
           </div>
         </div>
@@ -483,7 +483,7 @@
                   const bad = p1.examChecked && val !== it.answer;
                   return `
                     <tr>
-                      <td><strong>${it.num}. ${esc(it.term)}</strong> ${it.unit ? `<span class="badge">U${it.unit} · ${esc(it.bookPage || "")}</span>` : ""}</td>
+                      <td><strong>${it.num}. ${esc(it.term)}</strong></td>
                       <td>
                         <select class="select" data-p1-ex-mu="${it.num}" ${p1.examChecked ? "disabled" : ""}>
                           <option value="">--</option>
@@ -601,7 +601,7 @@
                   const matched = !!p1.arenaMatched[t.id];
                   const sel = p1.arenaPickTerm === t.id;
                   const wrong = p1.arenaWrongPair && p1.arenaWrongPair.t === t.id;
-                  return `<button type="button" class="match-tile ${matched ? "matched" : ""} ${sel ? "selected" : ""} ${wrong ? "wrong" : ""}" data-arena-term="${esc(t.id)}" ${matched ? "disabled" : ""}><strong>${esc(t.term)}</strong> <span class="badge">U${t.unit}${t.bookPage ? ` · ${esc(t.bookPage)}` : ""}</span></button>`;
+                  return `<button type="button" class="match-tile ${matched ? "matched" : ""} ${sel ? "selected" : ""} ${wrong ? "wrong" : ""}" data-arena-term="${esc(t.id)}" ${matched ? "disabled" : ""}><strong>${esc(t.term)}</strong></button>`;
                 })
                 .join("")}
             </div>
@@ -646,7 +646,7 @@
                   const bad = showFeedback && val !== it.answer;
                   return `
                     <tr>
-                      <td><strong>${it.num}. ${esc(it.term)}</strong> ${it.unit ? `<span class="badge">U${it.unit} · ${esc(it.bookPage || "")}</span>` : ""}</td>
+                      <td><strong>${it.num}. ${esc(it.term)}</strong></td>
                       <td>
                         <select class="select" data-p1-mu-q="${it.num}" ${p1.muChecked ? "disabled" : ""}>
                           <option value="">--</option>

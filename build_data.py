@@ -863,18 +863,18 @@ def build_full_matchup_sets(vocab: list[dict]) -> list[dict]:
     }
 
     specs = [
-        ("mu-1", "B1 · U12 (10)", "Bảng 1 — Unit 12: Marketing (Gốc p.64)", u_core[12]),
-        ("mu-2", "B2 · U11-P1 (8)", "Bảng 2 — Unit 11: Products (Phần 1 · p.61)", u_core[11][:8]),
-        ("mu-3", "B3 · U11-P2 (7)", "Bảng 3 — Unit 11: Products (Phần 2 · p.61)", u_core[11][8:]),
-        ("mu-4", "B4 · U13 (12)", "Bảng 4 — Unit 13: Advertising (Gốc p.70)", u_core[13]),
-        ("mu-5", "B5 · U5 (10)", "Bảng 5 — Unit 5: Recruitment (Gốc p.30)", u_core[5]),
-        ("mu-6", "B6 · U1 (8)", "Bảng 6 — Unit 1: Management (Gốc p.13)", u_core[1]),
-        ("mu-7", "B7 · U4 (12)", "Bảng 7 — Unit 4: Managing Across Cultures (Gốc p.28)", u_core[4]),
-        ("mu-8", "B8 · U7 (5)", "Bảng 8 — Unit 7: Sectors of the Economy (Gốc p.45)", u_core[7]),
-        ("mu-9", "B9 · U8 (9)", "Bảng 9 — Unit 8: Production (Gốc p.47)", u_core[8]),
-        ("mu-10", "B10 · U9 (10)", "Bảng 10 — Unit 9: Logistics (Gốc p.51)", u_core[9]),
-        ("mu-11", "B11 · U12+U10 MR (14)", "Bảng 11 — Mở rộng: Unit 12 (pp.65–67) & Unit 10 Quality (p.56)", u_ext[12] + u_ext[10]),
-        ("mu-12", "B12 · U8 MR (10)", "Bảng 12 — Mở rộng: Unit 8 Production (p.50)", u_ext[8]),
+        ("mu-1", "Bảng 1 (10)", "Bảng 1 — Marketing", u_core[12]),
+        ("mu-2", "Bảng 2 (8)", "Bảng 2 — Products (Phần 1)", u_core[11][:8]),
+        ("mu-3", "Bảng 3 (7)", "Bảng 3 — Products (Phần 2)", u_core[11][8:]),
+        ("mu-4", "Bảng 4 (12)", "Bảng 4 — Advertising", u_core[13]),
+        ("mu-5", "Bảng 5 (10)", "Bảng 5 — Recruitment", u_core[5]),
+        ("mu-6", "Bảng 6 (8)", "Bảng 6 — Management", u_core[1]),
+        ("mu-7", "Bảng 7 (12)", "Bảng 7 — Managing Across Cultures", u_core[4]),
+        ("mu-8", "Bảng 8 (5)", "Bảng 8 — Sectors of the Economy", u_core[7]),
+        ("mu-9", "Bảng 9 (9)", "Bảng 9 — Production", u_core[8]),
+        ("mu-10", "Bảng 10 (10)", "Bảng 10 — Logistics", u_core[9]),
+        ("mu-11", "Bảng 11 (14)", "Bảng 11 — Marketing & Quality (Mở rộng)", u_ext[12] + u_ext[10]),
+        ("mu-12", "Bảng 12 (10)", "Bảng 12 — Production (Mở rộng)", u_ext[8]),
     ]
 
     letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
