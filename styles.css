@@ -1086,3 +1086,50 @@ html[data-density="chill"] .sub-tabs {
   line-height: 1.55;
   box-shadow: var(--shadow-pop);
 }
+
+/* Match-up Top-3 Smart Funnel, Keyword Anchor & Contrastive Row */
+.mu-anchor {
+  background: var(--bg-mark);
+  color: var(--ink-heading);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.mu-funnel-card {
+  background: var(--bg-paper);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.mu-funnel-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.mu-funnel-bar {
+  display: flex;
+  height: 9px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+  margin-bottom: 8px;
+}
+.mu-funnel-seg-green { background: var(--done); transition: width 0.25s ease; }
+.mu-funnel-seg-yellow { background: var(--warn); transition: width 0.25s ease; }
+.mu-funnel-seg-red { background: var(--error); transition: width 0.25s ease; }
+.mu-funnel-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mu-contrast-row td {
+  background: var(--error-soft);
+  border-left: 3px solid var(--error);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  padding: 9px 12px;
+}

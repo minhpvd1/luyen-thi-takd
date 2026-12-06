@@ -24,10 +24,14 @@
       examTimerId: null,
 
       // 2. Match-up
-      muMode: "orig", // orig | gen | arena
+      muMode: "smart", // smart | orig | gen | arena
       muOrigIdx: 0,
       muOrigShuffled: {},
       muGenData: null,
+      muSmartData: null,
+      muSmartWrongOnly: false,
+      muLastSmartIds: [],
+      muAnchor: false,
       muAns: {},
       muChecked: false,
       muInstant: false,
@@ -275,7 +279,184 @@
       };
     }
 
+    function ensureMuMastery() {
+      const s = getState();
+      if (!s.muMastery) s.muMastery = {};
+      return s.muMastery;
+    }
+
+    function recordMuMastery(vocabId, isCorrect) {
+      if (!vocabId) return;
+      const m = ensureMuMastery();
+      const cur = m[vocabId] || { streak: 0, wrongs: 0, lastWrongAt: 0 };
+      if (isCorrect) {
+        cur.streak = Math.min(2, (cur.streak || 0) + 1);
+      } else {
+        cur.streak = 0;
+        cur.wrongs = (cur.wrongs || 0) + 1;
+        cur.lastWrongAt = Date.now();
+      }
+      m[vocabId] = cur;
+      saveState();
+    }
+
+    function getMuFunnelStats() {
+      const m = ensureMuMastery();
+      const allPool = D.vocab.filter((v) => v.keyword !== "collocation");
+      const redList = [];
+      const yellowList = [];
+      const unseenList = [];
+      let green = 0;
+      for (const v of allPool) {
+        const st = m[v.id];
+        if (!st || (st.streak === 0 && st.wrongs === 0)) {
+          unseenList.push(v);
+        } else if (st.streak >= 2) {
+          green++;
+        } else if (st.streak === 1) {
+          yellowList.push(v);
+        } else {
+          redList.push(v);
+        }
+      }
+      return {
+        total: allPool.length,
+        green,
+        yellow: yellowList.length,
+        red: redList.length,
+        unseen: unseenList.length,
+        redList,
+        yellowList,
+        unseenList,
+        allPool,
+      };
+    }
+
+    const ANCHOR_STOP = new Set([
+      "that", "with", "from", "into", "more", "less", "than", "this",
+      "have", "been", "they", "their", "your", "what", "when", "where",
+      "which", "used", "make", "made", "such", "other", "some", "each",
+      "only", "also", "very", "most", "many", "about", "over", "between",
+    ]);
+
+    function renderDefWithAnchor(defText, keyword) {
+      if (!p1.muAnchor || !keyword) return esc(defText);
+      const rawPhrases = String(keyword)
+        .split(/[/+,;()]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 3);
+      if (!rawPhrases.length) return esc(defText);
+
+      const lower = defText.toLowerCase();
+      const intervals = [];
+
+      function addMatches(term) {
+        const needle = term.toLowerCase();
+        if (!needle) return;
+        let pos = 0;
+        while (pos < lower.length) {
+          const idx = lower.indexOf(needle, pos);
+          if (idx === -1) break;
+          intervals.push([idx, idx + needle.length]);
+          pos = idx + needle.length;
+        }
+      }
+
+      for (const ph of rawPhrases) {
+        const before = intervals.length;
+        addMatches(ph);
+        if (intervals.length === before) {
+          const words = ph.split(/\s+/).filter((w) => w.length >= 4 && !ANCHOR_STOP.has(w.toLowerCase()));
+          for (const w of words) addMatches(w);
+        }
+      }
+
+      if (!intervals.length) return esc(defText);
+      intervals.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const merged = [intervals[0]];
+      for (let i = 1; i < intervals.length; i++) {
+        const prev = merged[merged.length - 1];
+        const cur = intervals[i];
+        if (cur[0] <= prev[1]) prev[1] = Math.max(prev[1], cur[1]);
+        else merged.push(cur);
+      }
+
+      let out = "";
+      let cursor = 0;
+      for (const [s, e] of merged) {
+        if (s > cursor) out += esc(defText.slice(cursor, s));
+        out += `<mark class="mu-anchor">${esc(defText.slice(s, e))}</mark>`;
+        cursor = e;
+      }
+      if (cursor < defText.length) out += esc(defText.slice(cursor));
+      return out;
+    }
+
+    function generateSmartMatchup() {
+      const stats = getMuFunnelStats();
+      const m = ensureMuMastery();
+      const picked = [];
+      const used = new Set();
+
+      function pushItem(v) {
+        if (picked.length >= 5 || used.has(v.id)) return;
+        used.add(v.id);
+        picked.push(v);
+      }
+
+      if (p1.muSmartWrongOnly && stats.redList.length > 0) {
+        for (const v of shuffle(stats.redList)) pushItem(v);
+      } else {
+        const sortedRed = shuffle(stats.redList).sort((a, b) => (m[b.id]?.lastWrongAt || 0) - (m[a.id]?.lastWrongAt || 0));
+        for (const v of sortedRed) pushItem(v);
+
+        const lastSet = new Set(p1.muLastSmartIds || []);
+        const freshYellow = shuffle(stats.yellowList.filter((v) => !lastSet.has(v.id)));
+        const repeatYellow = shuffle(stats.yellowList.filter((v) => lastSet.has(v.id)));
+        for (const v of [...freshYellow, ...repeatYellow]) pushItem(v);
+
+        const unitRank = new Map(UNITS_ORDER.map((u, idx) => [u, idx]));
+        const sortedUnseen = [...stats.unseenList].sort((a, b) => {
+          const coreDiff = (b.coreBook ? 1 : 0) - (a.coreBook ? 1 : 0);
+          if (coreDiff !== 0) return coreDiff;
+          return (unitRank.get(a.unit) ?? 99) - (unitRank.get(b.unit) ?? 99);
+        });
+        for (const v of sortedUnseen) pushItem(v);
+
+        if (picked.length < 5) {
+          for (const v of shuffle(stats.allPool)) pushItem(v);
+        }
+      }
+
+      const letters = ["A", "B", "C", "D", "E"].slice(0, picked.length);
+      const defs = shuffle(picked.map((t) => ({ id: t.id, text: t.definition })));
+      const map = {};
+      defs.forEach((d, i) => (map[d.id] = letters[i]));
+
+      p1.muSmartData = {
+        title: p1.muSmartWrongOnly && stats.redList.length > 0 ? "Nhịp dập câu sai" : "Nhịp 5 câu thông minh",
+        items: picked.map((t, i) => ({
+          num: i + 1,
+          term: t.term,
+          vocabId: t.id,
+          unit: t.unit,
+          bookPage: t.bookPage,
+          keyword: t.keyword,
+          vi: t.vi,
+          answer: map[t.id],
+        })),
+        definitions: defs.map((d, i) => ({ letter: letters[i], text: d.text })),
+      };
+      p1.muLastSmartIds = picked.map((t) => t.id);
+      p1.muAns = {};
+      p1.muChecked = false;
+      p1.muGraded = {};
+    }
+
     function getActiveMatchupData() {
+      if (p1.muMode === "smart") {
+        return p1.muSmartData;
+      }
       if (p1.muMode === "orig") {
         return p1.muOrigShuffled[p1.muOrigIdx] || D.part1.matchupSets[p1.muOrigIdx];
       }
@@ -567,14 +748,17 @@
     }
 
     function renderMatchupMode() {
+      const totalOrig = D.part1.matchupSets.reduce((a, s) => a + s.items.length, 0);
       const subBar = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center;">
-          <button type="button" class="btn btn-sm ${p1.muMode === "orig" ? "btn-primary" : ""}" data-p1-mumode="orig">${D.part1.matchupSets.length} Bảng Full (${D.part1.matchupSets.reduce((a, s) => a + s.items.length, 0)} câu)</button>
+          <button type="button" class="btn btn-sm ${p1.muMode === "smart" ? "btn-primary" : ""}" data-p1-mumode="smart">🎯 Luyện Thông Minh (5 câu)</button>
+          <button type="button" class="btn btn-sm ${p1.muMode === "orig" ? "btn-primary" : ""}" data-p1-mumode="orig">${D.part1.matchupSets.length} Bảng Full (${totalOrig} câu)</button>
           <button type="button" class="btn btn-sm ${p1.muMode === "gen" ? "btn-primary" : ""}" data-p1-mumode="gen">Sinh bảng ngẫu nhiên (∞)</button>
           <button type="button" class="btn btn-sm ${p1.muMode === "arena" ? "btn-primary" : ""}" data-p1-mumode="arena">⚡ Đấu Nối Thẻ Tương Tác</button>
           ${
             p1.muMode !== "arena"
-              ? `<button type="button" class="btn btn-sm ${p1.muInstant ? "btn-done" : ""}" id="p1-mu-instant-toggle" title="Bật để chọn xong 1 câu biết đúng/sai ngay">⚡ Chấm ngay từng câu: ${p1.muInstant ? "Đang Bật" : "Tắt"}</button>`
+              ? `<button type="button" class="btn btn-sm ${p1.muAnchor ? "btn-primary" : ""}" id="p1-mu-anchor-toggle" title="Bôi vàng 1–2 từ khóa neo trong định nghĩa để quét nhanh">🔦 Soi từ khóa neo: ${p1.muAnchor ? "Đang Bật" : "Tắt"}</button>
+                 <button type="button" class="btn btn-sm ${p1.muInstant ? "btn-done" : ""}" id="p1-mu-instant-toggle" title="Bật để chọn xong 1 câu biết đúng/sai ngay">⚡ Chấm ngay từng câu: ${p1.muInstant ? "Đang Bật" : "Tắt"}</button>`
               : ""
           }
         </div>
@@ -619,20 +803,57 @@
         `;
       }
 
+      if (p1.muMode === "smart" && !p1.muSmartData) generateSmartMatchup();
       if (p1.muMode === "gen" && !p1.muGenData) generateMatchupTable();
       const data = getActiveMatchupData();
       const letters = data.definitions.map((d) => d.letter);
       let okCount = 0;
       if (p1.muChecked) data.items.forEach((it) => { if (p1.muAns[it.num] === it.answer) okCount++; });
+      const allAnswered = data.items.every((it) => !!p1.muAns[it.num]);
+
+      let modeHeader = "";
+      if (p1.muMode === "smart") {
+        const fs = getMuFunnelStats();
+        const pGreen = Math.round((fs.green / fs.total) * 100);
+        const pYellow = Math.round((fs.yellow / fs.total) * 100);
+        const pRed = Math.round((fs.red / fs.total) * 100);
+        modeHeader = `
+          <div class="mu-funnel-card">
+            <div class="mu-funnel-top">
+              <div>
+                <strong>Phễu dập 115 câu (5 câu/nhịp)</strong>
+                ${fs.green === fs.total ? '<span class="badge badge-done" style="margin-left:6px;">🎉 Đã chắc 100%!</span>' : ""}
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                ${fs.red > 0 ? `<button type="button" class="btn btn-sm ${p1.muSmartWrongOnly ? "btn-primary" : ""}" id="p1-mu-wrong-only">⚔️ Chỉ dập câu sai (${fs.red})</button>` : ""}
+                <button type="button" class="btn btn-sm" id="p1-mu-reset-funnel" title="Đặt lại tiến độ phễu">↺ Reset phễu</button>
+              </div>
+            </div>
+            <div class="mu-funnel-bar" aria-label="Tiến độ phễu 115 câu">
+              <div class="mu-funnel-seg-green" style="width:${pGreen}%"></div>
+              <div class="mu-funnel-seg-yellow" style="width:${pYellow}%"></div>
+              <div class="mu-funnel-seg-red" style="width:${pRed}%"></div>
+            </div>
+            <div class="mu-funnel-badges">
+              <span class="badge badge-done">✓ Chắc 100%: ${fs.green}/${fs.total}</span>
+              <span class="badge badge-warn">◐ Đang nhớ (1/2): ${fs.yellow}</span>
+              <span class="badge badge-error">✕ Cần dập: ${fs.red}</span>
+              <span class="badge">Chưa học: ${fs.unseen}</span>
+            </div>
+          </div>
+        `;
+      } else if (p1.muMode === "orig") {
+        modeHeader = `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${D.part1.matchupSets.map((s, i) => `<button type="button" class="btn btn-sm ${p1.muOrigIdx === i ? "btn-primary" : ""}" data-p1-muorig="${i}">${esc(s.shortLabel || `Bảng ${i + 1} (${s.items.length})`)}</button>`).join("")}</div>
+          <div style="font-weight:600;margin-bottom:10px;color:var(--text-muted);">${esc(data.title || "")}</div>
+        `;
+      } else {
+        modeHeader = `<div style="margin-bottom:12px;"><button type="button" class="btn btn-sm btn-primary" id="p1-mu-regen">↻ Sinh bảng mới (${p1.muGenData.items.length} cặp)</button></div>`;
+      }
 
       return `
         ${subBar}
-        ${
-          p1.muMode === "orig"
-            ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${D.part1.matchupSets.map((s, i) => `<button type="button" class="btn btn-sm ${p1.muOrigIdx === i ? "btn-primary" : ""}" data-p1-muorig="${i}">${esc(s.shortLabel || `Bảng ${i + 1} (${s.items.length})`)}</button>`).join("")}</div>
-               <div style="font-weight:600;margin-bottom:10px;color:var(--text-muted);">${esc(data.title || "")}</div>`
-            : `<div style="margin-bottom:12px;"><button type="button" class="btn btn-sm btn-primary" id="p1-mu-regen">↻ Sinh bảng mới (${p1.muGenData.items.length} cặp)</button></div>`
-        }
+        ${modeHeader}
         <div class="table-wrap">
           <table>
             <thead><tr><th>Thuật ngữ</th><th style="width:110px;">Chọn</th><th>Định nghĩa</th></tr></thead>
@@ -640,10 +861,18 @@
               ${data.items
                 .map((it, idx) => {
                   const def = data.definitions[idx];
+                  const defOwner = data.items.find((x) => x.answer === def.letter);
                   const val = p1.muAns[it.num] || "";
                   const showFeedback = p1.muChecked || (p1.muInstant && val !== "");
                   const ok = showFeedback && val === it.answer;
                   const bad = showFeedback && val !== it.answer;
+                  const confused = bad && val ? data.items.find((x) => x.answer === val) : null;
+                  const contrastRow = bad
+                    ? `<tr class="mu-contrast-row"><td colspan="3">
+                        <div><strong>✓ Đáp án đúng (${it.answer}):</strong> ${esc(it.term)}${it.vi ? ` <em>(${esc(it.vi)})</em>` : ""}${it.keyword ? ` · Neo: <mark class="mu-anchor">${esc(it.keyword)}</mark>` : ""}</div>
+                        ${confused ? `<div style="margin-top:4px;"><strong>✕ Anh chọn nhầm (${val}):</strong> ${esc(confused.term)}${confused.vi ? ` <em>(${esc(confused.vi)})</em>` : ""}${confused.keyword ? ` · Neo: <mark class="mu-anchor">${esc(confused.keyword)}</mark>` : ""}</div>` : ""}
+                      </td></tr>`
+                    : "";
                   return `
                     <tr>
                       <td><strong>${it.num}. ${esc(it.term)}</strong></td>
@@ -655,17 +884,18 @@
                         ${ok ? '<span class="badge badge-done" style="margin-top:4px;">✓ Đúng</span>' : ""}
                         ${bad ? `<span class="badge badge-error" style="margin-top:4px;">Sai · Đáp án: ${it.answer}</span>` : ""}
                       </td>
-                      <td><strong>${def.letter}.</strong> ${esc(def.text)}</td>
+                      <td><strong>${def.letter}.</strong> ${renderDefWithAnchor(def.text, defOwner?.keyword)}</td>
                     </tr>
+                    ${contrastRow}
                   `;
                 })
                 .join("")}
             </tbody>
           </table>
         </div>
-        <div style="margin-top:12px;display:flex;gap:10px;align-items:center;">
-          <button type="button" class="btn btn-primary" id="p1-mu-check">Chấm điểm</button>
-          <button type="button" class="btn" id="p1-mu-reset">🔀 Làm lại (Xáo trộn)</button>
+        <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="p1-mu-check" ${p1.muChecked ? "disabled" : ""}>Chấm điểm</button>
+          ${p1.muMode === "smart" ? `<button type="button" class="btn ${(p1.muChecked || allAnswered) ? "btn-primary" : ""}" id="p1-mu-smart-next">▶ Dập tiếp 5 câu tiếp theo →</button>` : `<button type="button" class="btn" id="p1-mu-reset">🔀 Làm lại (Xáo trộn)</button>`}
           ${p1.muChecked ? `<span class="badge badge-done">Đúng ${okCount} / ${data.items.length}</span>` : ""}
         </div>
       `;
@@ -1107,6 +1337,32 @@
         reRender();
         return true;
       }
+      if (t.id === "p1-mu-anchor-toggle") {
+        p1.muAnchor = !p1.muAnchor;
+        reRender();
+        return true;
+      }
+      if (t.id === "p1-mu-smart-next") {
+        generateSmartMatchup();
+        reRender();
+        return true;
+      }
+      if (t.id === "p1-mu-wrong-only") {
+        p1.muSmartWrongOnly = !p1.muSmartWrongOnly;
+        generateSmartMatchup();
+        reRender();
+        return true;
+      }
+      if (t.id === "p1-mu-reset-funnel") {
+        if (confirm("Đặt lại toàn bộ tiến độ phễu 115 câu?")) {
+          getState().muMastery = {};
+          saveState();
+          p1.muSmartWrongOnly = false;
+          generateSmartMatchup();
+          reRender();
+        }
+        return true;
+      }
       if (t.id === "p1-mu-instant-toggle") {
         p1.muInstant = !p1.muInstant;
         reRender();
@@ -1121,9 +1377,15 @@
         p1.muChecked = true;
         const data = getActiveMatchupData();
         data.items.forEach((it) => {
+          if (p1.muGraded[it.num]) return;
+          p1.muGraded[it.num] = true;
           const ok = p1.muAns[it.num] === it.answer;
-          if (it.vocabId) recordTermResult(it.vocabId, ok);
-          else recordGenericStat(ok);
+          if (it.vocabId) {
+            recordTermResult(it.vocabId, ok);
+            recordMuMastery(it.vocabId, ok);
+          } else {
+            recordGenericStat(ok);
+          }
           if (!ok) {
             const def = data.definitions.find((d) => d.letter === it.answer);
             addWrongItem({ id: `mu-${it.term}`, kind: "Match-up", prompt: it.term, answer: `${it.answer}. ${def ? def.text : ""}`, hint: it.keyword || "" });
@@ -1133,7 +1395,9 @@
         return true;
       }
       if (t.id === "p1-mu-reset") {
-        if (p1.muMode === "orig") {
+        if (p1.muMode === "smart") {
+          generateSmartMatchup();
+        } else if (p1.muMode === "orig") {
           buildShuffledOrigSet(p1.muOrigIdx);
         } else {
           generateMatchupTable();
@@ -1440,8 +1704,12 @@
           if (it && !p1.muGraded[qNum]) {
             p1.muGraded[qNum] = true;
             const ok = t.value === it.answer;
-            if (it.vocabId) recordTermResult(it.vocabId, ok);
-            else recordGenericStat(ok);
+            if (it.vocabId) {
+              recordTermResult(it.vocabId, ok);
+              recordMuMastery(it.vocabId, ok);
+            } else {
+              recordGenericStat(ok);
+            }
             if (!ok) {
               const def = data.definitions.find((d) => d.letter === it.answer);
               addWrongItem({ id: `mu-${it.term}`, kind: "Match-up", prompt: it.term, answer: `${it.answer}. ${def ? def.text : ""}`, hint: it.keyword || "" });
